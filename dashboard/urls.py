@@ -1,4 +1,5 @@
 from django.urls import path
+from .views.home import home
 from .views.office_setting import office_setting, update_office_addon_setting
 from .views.user_profile_view import (
     user_create,
@@ -23,6 +24,7 @@ from . import api
 
 app_name = 'dashboard'
 urlpatterns = [
+    path('', home, name='home'),
     path('office_setting/', office_setting, name='office_setting'),
     path('office_addon_setting_api/', update_office_addon_setting, name='office_addon_setting_api'),
     path('users/', user_list, name='user_list'),
