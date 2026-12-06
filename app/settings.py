@@ -56,7 +56,7 @@ INSTALLED_APPS = [
     'dashboard',
     'diary',
     'employees',
-    'admin_reorder',    
+    'modeladmin_reorder',
 ]
 CSRF_TRUSTED_ORIGINS = [
     "http://taminoie.com",
@@ -78,7 +78,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # 全ページをログイン必須にする（ログイン画面・admin等は自動で除外される）
     'django.contrib.auth.middleware.LoginRequiredMiddleware',
-    'admin_reorder.middleware.ModelAdminReorder',
+    'modeladmin_reorder.middleware.ModelAdminReorder',
 ]
 ADMIN_REORDER = (
     {
