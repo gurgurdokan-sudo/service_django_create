@@ -12,13 +12,14 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 
 import os
 from pathlib import Path
+import dotenv
+dotenv.load_dotenv()
 DJANGO_ENV = os.getenv("DJANGO_ENV", "dev")
-try:
-    if DJANGO_ENV == 'dev':
-        import dotenv
-        dotenv.load_dotenv()  # .envファイルの内容を環境変数に読み込む
-except Exception:
-    print('dotenvがありません')
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY","")
+if DJANGO_ENV == "production" and not SECRET_KEY:
+    raise RuntimeError("DJANGO_SECRET_KEY must be set in production")
+if not SECRET_KEY:
+    SECRET_KEY = "開発環境専用のキー"
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -35,13 +36,16 @@ SECRET_KEY = os.environ.get(
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # 本番では環境変数 DJANGO_DEBUG=false を設定すること
-DEBUG = os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
+DEBUG = os.environ.get("DJANGO_DEBUG", "false").lower() == "true"
 # 開発中は Vite の開発サーバーから読み込む
 VITE_DEV = DEBUG
 
 # 本番では 'ドメイン名,IPアドレス' のようにカンマ区切りで指定
-ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', '*').split(',')
+ALLOWED_HOSTS = os.environ.get(
+    "DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1"
+).split(",")
 
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Application definition
 
@@ -58,9 +62,9 @@ INSTALLED_APPS = [
     'employees',
     'admin_reorder',
 ]
-CSRF_TRUSTED_ORIGINS = [
-    "http://taminoie.com",
-]
+CSRF_TRUSTED_ORIGINS = os.environ.get(
+    "DJANGO_CSRF_TRUSTED_ORIGINS", "https://taminoie.com"
+).split(",")
 # 認証ユーザーは従業員（employees.Employee）。
 # dashboard.UseUser は被保険者（利用者）モデルであり認証には使わない。
 AUTH_USER_MODEL = 'employees.Staff'
