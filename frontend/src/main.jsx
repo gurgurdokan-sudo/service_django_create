@@ -1,5 +1,11 @@
-import { createRoot } from 'react-dom/client';
 import ThisPlanChoice from "./components/ThisPlanChoice.jsx";
+import { createRoot } from 'react-dom/client';
+import { StrictMode } from "react";
+import App from "./APP.jsx";
+import "./index.css";
+
+
+createRoot(document.getElementById('root')).render(<App />);
 // import ServiceSummaryPanel from "./components/ServiceSummaryPanel.jsx";
 // // 集計の表
 // const summaryElement = document.getElementById('service-summary-root');
@@ -15,14 +21,14 @@ import ThisPlanChoice from "./components/ThisPlanChoice.jsx";
 //     />
 //   );
 // }
-console.info("[main] bundle executed");
+// console.info("[main] bundle executed");
 
-const rootElement = document.getElementById("this-plan-root");
-console.info("[main] root:", rootElement);
+// const rootElement = document.getElementById("this-plan-root");
+// console.info("[main] root:", rootElement);
 
-if (rootElement) {
-  console.info("[main] mounting");
-  createRoot(rootElement).render(
-    <ThisPlanChoice careLevel={rootElement.dataset.careLevel} />
-  );
-}
+// if (rootElement) {
+//   console.info("[main] mounting");
+//   createRoot(rootElement).render(
+//     <ThisPlanChoice careLevel={rootElement.dataset.careLevel} />
+//   );
+// }
