@@ -21,7 +21,7 @@
     </div>
     {% if entry.image %}
       <a href="{% url 'diary:detail' entry.pk %}" class="card-thumb">
-        <img src="{{ entry.image.url }}" alt="{{ entry.title }}の画像">
+        <img src="{% url 'diary:image' entry.pk %}" alt="{{ entry.title }}の画像">
       </a>
     {% endif %}
   </div>

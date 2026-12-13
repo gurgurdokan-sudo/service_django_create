@@ -4,9 +4,11 @@ from datetime import datetime, date
 from .const import LEVEL_CHOICES, SERVICE_TYPE_CHOICES, SERVICE_TYPE_CODE
 
 from dashboard.calendar_table import get_month_days
-from .master import AddOnService,ServiceMaster
+from .master import AddOnService, ServiceMaster
 import logging
+
 logger = logging.getLogger(__name__)
+
 
 class ServiceMonthlyRecord(models.Model):
     """実際に提供されたサービスの記録を管理するモデル"""
@@ -28,7 +30,8 @@ class ServiceMonthlyRecord(models.Model):
     end_time = models.TimeField(default="17:00")
 
     # 単位関連
-    total_units = models.IntegerField(verbose_name='総単位数', default=0, help_text='サービス＋加算等の総単位')  # （限度内＋超過）
+    total_units = models.IntegerField(verbose_name='総単位数', default=0,
+                                      help_text='サービス＋加算等の総単位')  # （限度内＋超過）
     within_units = models.IntegerField(verbose_name='区分支給限度内単位数', default=0)
     over_units = models.IntegerField(verbose_name='限度超過単位数', default=0)
 
@@ -37,7 +40,7 @@ class ServiceMonthlyRecord(models.Model):
     benefit_amount = models.IntegerField(verbose_name='給付費請求額', default=0)  # （国保連に請求する額）
     user_share_amount = models.IntegerField(verbose_name='利用者負担額', default=0)  # （生活保護０,1〜3割＋超過分自己負担）
     public_amount = models.IntegerField(verbose_name='公費請求額', default=0)  # 公費請求額
-    
+
     # csv出力用
     actual_count = models.IntegerField(verbose_name='実績日数', default=0)
     service_units = models.IntegerField(verbose_name='サービス＋加算などの単位数合計', default=0)
@@ -96,12 +99,13 @@ class ServicePlan(models.Model):
     service_type_code = models.IntegerField(
         choices=SERVICE_TYPE_CHOICES,
         default=SERVICE_TYPE_CODE,
-        verbose_name = '種類コード',
+        verbose_name='種類コード',
         help_text="""地域密着型通所介護 → 78
                     通所介護（通常規模） → 79
                     通所介護（大規模Ⅰ） → 80
                     通所介護（大規模Ⅱ） → 81"""
-        ) #種類コード: 78 （地域密着型通所介護）
+    )  # 種類コード: 78 （地域密着型通所介護）
+
     @property
     def stay_time_category(self):
         delta = datetime.combine(date.min, self.end_time) - datetime.combine(date.min, self.start_time)
@@ -150,7 +154,7 @@ class ServicePlan(models.Model):
             if isinstance(info, dict) and info.get("main") == "1"
         )
 
-    def get_total_count(self, row_type) ->  int:  # scheduleなら予定の回数、actualなら実績の回数、addonなら全ての加算回数
+    def get_total_count(self, row_type) -> int:  # scheduleなら予定の回数、actualなら実績の回数、addonなら全ての加算回数
         total = 0
         if row_type == "schedule":
             a_date = self.schedule_dict
@@ -199,7 +203,8 @@ class ServicePlan(models.Model):
         return result
 
     @property
-    def get_addon_summary(self):  # ->{ "加算ID1(str)": {"addon": <AddOnService ...>,"days": ["1", "5", "12"]},"加算名ID2": ... }
+    def get_addon_summary(
+            self):  # ->{ "加算ID1(str)": {"addon": <AddOnService ...>,"days": ["1", "5", "12"]},"加算名ID2": ... }
         """
         actual_json に設定されている加算を、
         AddOnService単位で利用日と一緒にまとめる。
@@ -245,10 +250,10 @@ class ServicePlan(models.Model):
 
                 summary[addon_id]["days"].append(str(day))
 
-        return summary # keyが加算サービスID、valueがdict(addonMasterオブジェクト,加算が入った日付[])
+        return summary  # keyが加算サービスID、valueがdict(addonMasterオブジェクト,加算が入った日付[])
 
-    def total_addon(self, addon_id) ->int:
-        """紐づいたAddonの実績の合計を返す""" # 紐づく全Addon
+    def total_addon(self, addon_id) -> int:
+        """紐づいたAddonの実績の合計を返す"""
         for addon in self.get_actual_addons():
             addon = addon.get('addon')
             if addon and addon.id == addon_id:
@@ -263,6 +268,7 @@ class ServicePlan(models.Model):
             for addon_id, data in self.get_addon_summary.items()
             if data["addon"].insurance_type == "insurance"
         }
+
     @property
     def get_self_pay_addons(self):
         """本人負担用の加算"""
@@ -333,6 +339,7 @@ class ServicePlan(models.Model):
 
         self.actual_json = actual
         self.save(update_fields=["actual_json"])
+
     def apply_service_master(self, target_care_level=None):
         level = target_care_level or self.user.current_certificate
         service: ServiceMaster = ServiceMaster.objects.filter(
