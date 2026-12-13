@@ -1,20 +1,24 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>介護施設紹介 | たみのいえ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Outfit:wght@500;600;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'public-home/assets/home.css' %}">
 </head>
 <body>
-  <header>
-    <h1>介護施設紹介ページ</h1>
+  <div id="root"></div>
+
+  <noscript>
+    <p>この施設紹介ページの表示にはJavaScriptが必要です。</p>
     <a href="{% url 'login' %}">職員ログイン</a>
-  </header>
-  <main>
-    <section>
-      <h2>施設の特徴・サービス案内</h2>
-      <p>ご利用者様が安心して過ごせる環境と、きめ細かなケアを提供しています。</p>
-    </section>
-  </main>
+  </noscript>
+
+  {{ public_site_data|json_script:"facility-data" }}
+  <script type="module" src="{% static 'public-home/assets/home.js' %}"></script>
 </body>
 </html>

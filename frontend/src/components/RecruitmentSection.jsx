@@ -25,9 +25,9 @@ export function RecruitmentSection({ onNavigate }) {
           <p className="text-sm font-bold text-emerald-700">スタッフ募集</p>
           <h1
             id="recruit-heading"
-            className="mt-1 font-display text-3xl sm:text-4xl font-black text-stone-900 text-balance"
+            className="mt-1 font-display text-3xl sm:text-4xl font-black text-stone-900 break-keep"
           >
-            いっしょに温かい時間をつくる仲間を募集しています
+            いっしょに<wbr />温かい時間を<wbr />つくる<wbr />仲間を<wbr />募集しています
           </h1>
           <p className="mt-3 text-base text-stone-600 max-w-2xl leading-relaxed">
             お一人おひとりのペースを大切にしながら、落ち着いた雰囲気の中で丁寧に関われる職場です。
