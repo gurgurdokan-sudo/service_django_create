@@ -19,7 +19,9 @@ export function Hero({ onNavigate }) {
             >
               その人らしく、
               <br />
-              笑顔で過ごせる場所。
+              笑顔で過ごせる
+              <wbr />
+              場所。
             </h1>
             <p className="mt-5 text-base text-stone-600 leading-relaxed max-w-xl">
               「民の家」は、おひとりおひとりのペースや暮らしのリズムを大切にする家庭的な施設です。

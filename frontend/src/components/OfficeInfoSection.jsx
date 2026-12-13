@@ -1,13 +1,10 @@
 import { ExternalLink, MapPin, Phone } from 'lucide-react';
-import { OFFICE_INFO } from '../data/facilityData';
+// import { OFFICE_INFO } from '../data/facilityData';
 
 const PENDING_LABEL = '公開前確認中（正式公開時に記載します）';
 
-export function OfficeInfoSection({ onNavigate }) {
-  const fullAddress =
-    OFFICE_INFO.postalCode || OFFICE_INFO.address
-      ? `${OFFICE_INFO.postalCode} ${OFFICE_INFO.address}`.trim()
-      : PENDING_LABEL;
+export function OfficeInfoSection({ onNavigate, officeInfo }) {
+  const OFFICE_INFO = officeInfo;
 
   const rows = [
     { label: '事業所名', value: OFFICE_INFO.name },

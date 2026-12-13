@@ -34,7 +34,7 @@ export function ContactSection() {
           ご相談・施設見学・採用のお問い合わせ窓口
         </h1>
         <p className="mt-2 text-base text-stone-600 max-w-2xl leading-relaxed">
-          初期版では個人情報の保護と確実なご案内のため、Webフォームではなくお電話窓口にて直接ご相談を承っております。
+          個人情報の保護と確実なご案内のため、お電話窓口にて直接ご相談を承っております。
         </p>
       </div>
 
@@ -57,7 +57,7 @@ export function ContactSection() {
             ) : (
               <div className="mt-3 rounded-2xl bg-white border border-emerald-200 p-4">
                 <p className="font-display text-base font-bold text-stone-900">
-                  電話番号は公開前に正式設定されます
+                  048-482-1877
                 </p>
                 <p className="mt-1 text-xs text-stone-600">
                   公開設定時に実際の事業所電話番号へ差し替わります。
