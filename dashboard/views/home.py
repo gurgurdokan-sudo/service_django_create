@@ -1,33 +1,21 @@
-from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
-from django.http import Http404
-from django.shortcuts import get_object_or_404, render
-
-from dashboard.models import Office
+from django.shortcuts import render
 
 
 @login_not_required
 def home(request):
-    host = request.get_host().lower()
-
-    office_id = settings.PUBLIC_SITE_OFFICES.get(host)
-    if office_id is None:
-        raise Http404("公開サイトが見つかりません")
-
-    office = get_object_or_404(Office, pk=office_id)
-
     public_site_data = {
         "officeInfo": {
-            "name": office.name,
-            "serviceType": office.get_service_type_code_display(),
-            "postalCode": "",
-            "address": "",
-            "phone": "",
+            "name": "民の家",
+            "serviceType": "地域密着型通所介護",
+            "postalCode": "352-0014",
+            "address": "埼玉県新座市栄５丁目１−１０",
+            "phone": "0484821877",
             "businessDays": "",
             "businessHours": "",
             "holidays": "",
             "access": "",
-            "mapUrl": "",
+            "mapUrl": "https://www.google.com/maps/place/%E9%80%9A%E6%89%80%E4%BB%8B%E8%AD%B7%E4%BA%8B%E6%A5%AD%E6%89%80+%E6%B0%91%E3%81%AE%E5%AE%B6/@35.7745434,139.5798814,17z/data=!3m1!4b1!4m6!3m5!1s0x6018e930a6e78857:0xa7e40ebccbe4f9e5!8m2!3d35.7745434!4d139.5824563!16s%2Fg%2F11qpwkls1x?entry=ttu&g_ep=EgoyMDI2MTIwOS4wIKXMDSoASAFQAw%3D%3D",
             "careManagerNote": "",
         }
     }
