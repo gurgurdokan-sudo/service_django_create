@@ -79,7 +79,7 @@ class AddOnService(models.Model):
     medical_deduction = models.BooleanField(default=False,null=True, blank=True, verbose_name='医療費控除対象') # 医療費控除対象
     @property
     def rate100(self):
-        if self.rate:
+        if self.rate is not None:
             return (self.rate * 100).normalize()
         return None
 
