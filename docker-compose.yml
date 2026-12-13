@@ -38,6 +38,7 @@ services:
       - ./certbot/www:/var/www/certbot:ro
       - ./certbot/conf:/etc/letsencrypt:ro
       - ./static/public-home:/srv/public-home:ro
+      - ./staticfiles:/srv/django-static:ro
     depends_on:
       - web
 
