@@ -159,7 +159,8 @@ class Command(BaseCommand):
                 continue
 
             entry = Entry.objects.create(
-                date=report_user,
+                user=report_user,
+                date=posted_at.date(),
                 title=title,
                 body=text or '（Slackから画像を取り込み）',
                 slack_ts=msg['ts'],
