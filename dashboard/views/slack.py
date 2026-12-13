@@ -71,7 +71,7 @@ def _get_scheduled_user_ids(office, target_date, user_ids):
     }
 
 
-def _handle_save_assignments(payload, office, target_date, action):
+def _handle_save_assignments(payload, office, actor, target_date, action):
     state_values = payload.get("state", {}).get("values")
     if not isinstance(state_values, dict):
         return HttpResponseBadRequest("選択された値が不足しています")
@@ -144,68 +144,6 @@ def _handle_save_assignments(payload, office, target_date, action):
         logger.exception("Failed to save Slack assignment")
         return HttpResponse(status=500)
 
-    return HttpResponse(status=200)
-
-
-def _handle_attendance_clock(payload, office, actor, target_date, action):
-    """出退勤の打刻と、同画面で選ばれた日報担当利用者の更新を行う"""
-    action_id = action.get("action_id")
-    kind = (
-        Attendance.Kind.CLOCK_IN
-        if action_id == ACTION_CLOCK_IN
-        else Attendance.Kind.CLOCK_OUT
-    )
-
-    # 出退勤時の日報担当利用者（任意：Block Kit に含まれている場合のみ更新）
-    state_values = payload.get("state", {}).get("values") or {}
-    reporter_block = state_values.get(BLOCK_DAILY_REPORTER, {})
-    reporter_select = reporter_block.get(ACTION_SELECT_REPORTER_USERS)
-
-    selected_user_ids = None
-    if reporter_select is not None:
-        try:
-            selected_options = reporter_select.get("selected_options", [])
-            selected_user_ids = {int(opt["value"]) for opt in selected_options}
-            if any(uid <= 0 for uid in selected_user_ids):
-                return HttpResponseBadRequest("Invalid user selection")
-        except (TypeError, ValueError, KeyError):
-            return HttpResponseBadRequest("Invalid reporter selection")
-
-        if selected_user_ids:
-            if _get_scheduled_user_ids(office, target_date, selected_user_ids) != selected_user_ids:
-                return HttpResponseForbidden("User is not scheduled for this office")
-
-    try:
-        with transaction.atomic():
-            # 二重打刻を防止して出退勤を登録
-            Attendance.objects.get_or_create(
-                employee=actor,
-                date=target_date,
-                kind=kind,
-                defaults={"timestamp": timezone.now()},
-            )
-
-            # 日報担当利用者が送信されていれば、本人の当日の is_daily_reporter を同期
-            if selected_user_ids is not None:
-                Assignment.objects.filter(
-                    employee=actor,
-                    date=target_date,
-                    is_daily_reporter=True,
-                ).exclude(
-                    user_id__in=selected_user_ids,
-                ).update(is_daily_reporter=False)
-
-                for user_id in selected_user_ids:
-                    Assignment.objects.update_or_create(
-                        employee=actor,
-                        user_id=user_id,
-                        date=target_date,
-                        defaults={"is_daily_reporter": True},
-                    )
-    except Exception:
-        logger.exception("Failed to save Slack attendance / reporter assignment")
-        return HttpResponse(status=500)
-    # 保存完了通知をSlackに送信
     send_slack_message(
         office,
         office._slack_channel,
@@ -273,6 +211,6 @@ def slack_interactions(request):
         return HttpResponseForbidden("Staffが事務所で見つかりません")
 
     if target_action.get("action_id") == ACTION_SAVE_ASSIGNMENTS:
-        return _handle_save_assignments(payload, office, target_date, target_action)
+        return _handle_save_assignments(payload, office, actor, target_date, target_action)
 
-    return _handle_attendance_clock(payload, office, actor, target_date, target_action)
+    return _handle_save_assignments(payload, office, actor, target_date, target_action)
