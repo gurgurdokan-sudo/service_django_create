@@ -6,7 +6,9 @@ import json
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 import logging
+
 logger = logging.getLogger(__name__)
+
 
 class BreadcrumbUtil:
     @staticmethod
@@ -29,11 +31,13 @@ class BreadcrumbUtil:
                 case (label, ):
                     pass
                 case _:
+                    logger.error("パンくずの形式が不正です: %s", crumb)
                     raise ValueError(f'パンくずの形式が不正です: {crumb}')
-            url = reverse(url_name,args=args or []) if url_name else ''
-            items.append({"label":label,"url":url})
-            
+            url = reverse(url_name, args=args or []) if url_name else ''
+            items.append({"label": label, "url": url})
+
         return json.dumps(items, ensure_ascii=False)
+
 
 def get_users_scheduled_on(target_date: date_cls, office) -> list[UseUser]:
     """指定した日付に利用予定（schedule_json == '1'）がある利用者のリストを返す"""
@@ -41,9 +45,17 @@ def get_users_scheduled_on(target_date: date_cls, office) -> list[UseUser]:
     month = target_date.month
     day_str = str(target_date.day)
 
+    logger.info(
+        "利用予定の抽出を開始します: 事業所=%s (ID: %s), 対象日=%s",
+        office.name,
+        office.pk,
+        target_date,
+    )
+
     plans = ServicePlan.objects.filter(
         monthly_record__office=office,
-        year=year, month=month
+        year=year,
+        month=month,
     ).select_related('user')
 
     # schedule_json から該当日の予定が '1' のものを抽出し、userを取り出す順序を保持
@@ -51,23 +63,77 @@ def get_users_scheduled_on(target_date: date_cls, office) -> list[UseUser]:
         plan.user for plan in plans
         if (plan.schedule_json or {}).get(day_str) == '1'
     ]
-    return list(dict.fromkeys(scheduled_users)) # 重複削除
+    unique_users = list(dict.fromkeys(scheduled_users))  # 重複削除
+
+    logger.info(
+        "利用予定の抽出が完了しました: 事業所=%s, 対象計画数=%d件, 該当利用者=%d名",
+        office.name,
+        plans.count(),
+        len(unique_users),
+    )
+    return unique_users
+
 
 def send_slack_message(office, channel_id, text, blocks=None):
     """指定した事業所の設定を使ってSlackにメッセージを送信する"""
-    token = getattr(office, 'slack_bot_token', '')
+    raw_token = getattr(office, 'slack_bot_token', '') or ''
+    token = raw_token.strip()
+
     if not token:
-        logger.warning(f"事業所 {office.name} にSlackトークンが設定されていません。")
+        logger.warning(
+            "事業所 %s (ID: %s) にSlackトークンが設定されていません。",
+            office.name,
+            office.pk,
+        )
         return False
+
+    if raw_token != token:
+        logger.warning(
+            "事業所 %s (ID: %s) のSlackトークン前後に空白・改行が含まれていたためトリムしました。",
+            office.name,
+            office.pk,
+        )
+
+    token_preview = f"{token[:9]}... (長さ: {len(token)})" if len(token) >= 9 else f"(長さ: {len(token)})"
+    logger.info(
+        "Slackメッセージ送信を開始します: 事業所=%s (ID: %s), channel=%s, token=%s",
+        office.name,
+        office.pk,
+        channel_id,
+        token_preview,
+    )
 
     client = WebClient(token=token)
     try:
         response = client.chat_postMessage(
             channel=channel_id,
             text=text,
-            blocks=blocks
+            blocks=blocks,
+        )
+        logger.info(
+            "Slackメッセージ送信に成功しました: 事業所=%s (ID: %s), channel=%s, ts=%s",
+            office.name,
+            office.pk,
+            channel_id,
+            response.get("ts"),
         )
         return True
     except SlackApiError as e:
-        logger.error(f"Slack通知エラー: {e.response['error']}")
+        error_code = e.response.get("error", "unknown_error")
+        logger.error(
+            "Slack通知エラー: 事業所=%s (ID: %s), channel=%s, error=%s, detail=%s",
+            office.name,
+            office.pk,
+            channel_id,
+            error_code,
+            dict(e.response.data) if hasattr(e.response, "data") else str(e),
+        )
+        return False
+    except Exception:
+        logger.exception(
+            "Slack送信処理中に予期しない例外が発生しました: 事業所=%s (ID: %s), channel=%s",
+            office.name,
+            office.pk,
+            channel_id,
+        )
         return False

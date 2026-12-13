@@ -49,13 +49,15 @@ def build_user_service_context(office, user_id, year, month):
                 "total": len(days),
             })
     logger.info(f'{year}-{month}のサービス提供票のplansを取得')
-
+    record = None
     if plans.filter(Q(service_code__isnull=True) | Q(service_code="")).exists():
         logger.error(
             "サービスコード未設定のプランがあります: user_id=%s, year=%s, month=%s",
             target.id, year, month,
         )
-        raise ValueError("既存プランにサービスコード未設定の行があります")
+        record = ServiceMonthlyRecord.objects.filter(
+            user=target, date=date(year, month, 1)
+        ).first()
 
     certificate:Certificate = target.get_certificate(year, month)
     if certificate:
@@ -70,7 +72,7 @@ def build_user_service_context(office, user_id, year, month):
         service_masters = None
         logger.error('介護認定の取得に失敗')
     logger.info(f'{year}-{month}のサービス提供票の確認状態を取得')
-    record:ServicePlan = ServiceMonthlyRecord.objects.filter(user=target, date=date(year, month, 1)).first()
+    record = record if record else ServiceMonthlyRecord.objects.filter(user=target, date=date(year, month, 1)).first()
 
     claim_invoice_profile = {
         "title": "利用者負担額請求書",
