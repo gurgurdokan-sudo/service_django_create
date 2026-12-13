@@ -58,7 +58,7 @@ def _save_workbook(wb, user, year, month):
 
     # s3の場合保存処理
     else:
-        logger.info("s3の処理開始 year=%d, month=%d, 利用者名=%s", year, month, user.username)
+        logger.info("s3の処理開始 year=%d, month=%d, 利用者名=%s", year, month, user.name)
         buffer = io.BytesIO()
         wb.save(buffer)
         buffer.seek(0)

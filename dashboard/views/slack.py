@@ -18,7 +18,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from dashboard.utils import send_slack_message
-from dashboard.models import Office, ServicePlan
+from dashboard.models import Office, ServicePlan, UseUser
 from employees.models import Assignment, Attendance, Staff
 
 logger = logging.getLogger(__name__)
@@ -141,6 +141,8 @@ def _handle_save_assignments(payload, office, actor, target_date, action):
                         date=target_date,
                         defaults={"is_daily_reporter": True},
                     )
+                    user_name = UseUser.objects.get(pk=user_id).name
+
     except Exception:
         logger.exception("Failed to save Slack assignment")
         return HttpResponse(status=500)
@@ -148,7 +150,7 @@ def _handle_save_assignments(payload, office, actor, target_date, action):
     send_slack_message(
         office,
         office._slack_channel,
-        f"{target_date:%Y年%m月%d日} の日報担当を保存しました（登録者: {actor}）",
+        f"{target_date:%m月%d日} の日報担当を保存しました.登録者={actor} 利用者={user_name or None}",
     )
 
     return HttpResponse(status=200)
@@ -178,7 +180,7 @@ def slack_interactions(request):
             for action in actions
     ):
         return HttpResponse(status=200)
-    
+
     target_action = next(
         (
             action
@@ -217,8 +219,5 @@ def slack_interactions(request):
     ).first()
     if not actor:
         return HttpResponseForbidden("Staffが事務所で見つかりません")
-
-    if target_action.get("action_id") == ACTION_SAVE_ASSIGNMENTS:
-        return _handle_save_assignments(payload, office, actor, target_date, target_action)
 
     return _handle_save_assignments(payload, office, actor, target_date, target_action)
