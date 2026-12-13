@@ -5,7 +5,7 @@ from django.utils import timezone
 
 from dashboard.models import Office
 from dashboard.utils import get_users_scheduled_on, send_slack_message
-from employees.models import Employee
+from employees.models import Assignment, Employee
 
 logger = logging.getLogger(__name__)
 
@@ -49,8 +49,13 @@ class Command(BaseCommand):
                 channel_id,
             )
 
-            blocks = build_assignment_blocks(target_users, staff_members, target_date)
             try:
+                blocks = build_assignment_blocks(
+                    target_users,
+                    staff_members,
+                    target_date,
+                    office,
+                )
                 resource = send_slack_message(office, channel_id, text, blocks=blocks)
             except Exception:
                 failed += 1
@@ -97,7 +102,11 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"完了: {sent}事業所"))
 
 
-def build_assignment_blocks(target_users, staff_members, target_date):
+def build_assignment_blocks(target_users, staff_members, target_date, office):
+    target_users = list(target_users)
+    staff_members = list(staff_members)
+
+    # Slackの選択肢と、IDから選択肢を引くための辞書
     staff_options = [
         {
             "text": {
@@ -108,6 +117,34 @@ def build_assignment_blocks(target_users, staff_members, target_date):
         }
         for staff in staff_members
     ]
+    options_by_id = {option["value"]: option for option in staff_options}
+
+    if target_users and not staff_options:
+        raise ValueError("選択可能なスタッフがいません。")
+
+    if len(staff_options) > 100:
+        raise ValueError("スタッフの選択肢がSlackの上限を超えています。")
+
+    # 当日の既存日報担当を、利用者IDごとにまとめる
+    assigned_by_user = {user.pk: [] for user in target_users}
+
+    assignments = Assignment.objects.filter(
+        date=target_date,
+        user_id__in=assigned_by_user.keys(),
+        employee__office=office,
+        is_daily_reporter=True,
+    ).values_list("user_id", "employee_id")
+
+    for user_id, employee_id in assignments:
+        option = options_by_id.get(str(employee_id))
+
+        if option is None:
+            # 無効なスタッフなど、選択肢にない既存担当を黙って未選択にしない
+            raise ValueError(
+                "既存の日報担当に選択肢へ表示できないスタッフがいます。"
+            )
+
+        assigned_by_user[user_id].append(option)
 
     blocks = [{
         "type": "header",
@@ -118,6 +155,21 @@ def build_assignment_blocks(target_users, staff_members, target_date):
     }]
 
     for user in target_users:
+        select = {
+            "type": "multi_static_select",
+            "action_id": "select_assignees",
+            "placeholder": {
+                "type": "plain_text",
+                "text": "担当スタッフを選択",
+            },
+            "options": staff_options,
+        }
+
+        # 既存担当がいる場合は選択済みで表示する
+        initial_options = assigned_by_user[user.pk]
+        if initial_options:
+            select["initial_options"] = initial_options
+
         blocks.append({
             "type": "section",
             "block_id": f"user_{user.pk}",  # 利用者IDを保存時に識別
@@ -125,15 +177,7 @@ def build_assignment_blocks(target_users, staff_members, target_date):
                 "type": "mrkdwn",
                 "text": f"*{user}*",
             },
-            "accessory": {
-                "type": "multi_static_select",
-                "action_id": "select_assignees",
-                "placeholder": {
-                    "type": "plain_text",
-                    "text": "担当スタッフを選択",
-                },
-                "options": staff_options,
-            },
+            "accessory": select,
         })
 
     blocks.append({
@@ -142,8 +186,12 @@ def build_assignment_blocks(target_users, staff_members, target_date):
             "type": "button",
             "action_id": "save_assignments",
             "value": target_date.isoformat(),
-            "text": {"type": "plain_text", "text": "担当を保存"},
+            "text": {
+                "type": "plain_text",
+                "text": "担当を保存",
+            },
             "style": "primary",
         }],
     })
+
     return blocks
