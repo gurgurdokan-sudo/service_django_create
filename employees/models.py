@@ -15,8 +15,12 @@ class Staff(AbstractUser):
     Slack連携: slack_user_id にSlackのメンバーID（U...）を設定すると
     出退勤ボタン・日報プロンプトの送信対象になる。
     """
+
     slack_user_id = models.CharField(
-        'SlackユーザーID', max_length=20, blank=True, default='',
+        'SlackユーザーID',
+        max_length=20,
+        blank=True,
+        default='',
         help_text='例: U0A1E588J2J',
     )
     office = models.ForeignKey(
@@ -24,19 +28,22 @@ class Staff(AbstractUser):
         on_delete=models.CASCADE,
         null=True,
         blank=True,
-        verbose_name='所属事務所'
+        verbose_name='所属事務所',
     )
     name_kana = models.CharField('フリガナ', max_length=100, blank=True, default='')
     tel = models.CharField('電話番号', max_length=20, blank=True, default='')
     can_delete = models.BooleanField(
-        '削除権限', default=False,
+        '削除権限',
+        default=False,
         help_text='ONのスタッフは各画面でデータの削除ができる。付与・剥奪は管理サイトからのみ行う',
     )
+
     @property
     def get_full_name(self):
         # AbstractUser の get_full_name は名→姓の欧米式なので override する
         full_name = f'{self.last_name} {self.first_name}'.strip()
         return full_name if full_name else self.username
+
     class Meta:
         verbose_name = 'スタッフ'
         verbose_name_plural = 'スタッフ'
@@ -50,7 +57,13 @@ class Staff(AbstractUser):
 
 
 WEEKDAY_CHOICES = [
-    (0, '月'), (1, '火'), (2, '水'), (3, '木'), (4, '金'), (5, '土'), (6, '日'),
+    (0, '月'),
+    (1, '火'),
+    (2, '水'),
+    (3, '木'),
+    (4, '金'),
+    (5, '土'),
+    (6, '日'),
 ]
 
 
@@ -59,19 +72,25 @@ class Assignment(models.Model):
 
     通常は ShiftPattern から月単位で一括生成し、例外の日だけ個別に編集する。
     """
+
     employee = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
-        verbose_name='従業員', related_name='assignments',
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        verbose_name='従業員',
+        related_name='assignments',
     )
     user = models.ForeignKey(
-        'dashboard.UseUser', on_delete=models.CASCADE,
-        verbose_name='利用者', related_name='assignments',
+        'dashboard.UseUser',
+        on_delete=models.CASCADE,
+        verbose_name='利用者',
+        related_name='assignments',
     )
     date = models.DateField('日付')
     start_time = models.TimeField('開始時刻', null=True, blank=True)
     end_time = models.TimeField('終了時刻', null=True, blank=True)
     is_daily_reporter = models.BooleanField(
-        '日報担当', default=False,
+        '日報担当',
+        default=False,
         help_text='ONの場合、この従業員がこの利用者の日報提出対象になる',
     )
     note = models.CharField('メモ', max_length=200, blank=True, default='')
@@ -104,13 +123,18 @@ class ShiftPattern(models.Model):
     「山田さんは毎週月・水に田中さんを担当（10:00-16:00、日報担当）」のような
     繰り返しパターン。月単位で Assignment に一括展開する（既存の日はスキップ）。
     """
+
     employee = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
-        verbose_name='従業員', related_name='shift_patterns',
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        verbose_name='従業員',
+        related_name='shift_patterns',
     )
     user = models.ForeignKey(
-        'dashboard.UseUser', on_delete=models.CASCADE,
-        verbose_name='利用者', related_name='shift_patterns',
+        'dashboard.UseUser',
+        on_delete=models.CASCADE,
+        verbose_name='利用者',
+        related_name='shift_patterns',
     )
     weekday = models.IntegerField('曜日', choices=WEEKDAY_CHOICES)
     start_time = models.TimeField('開始時刻', null=True, blank=True)
@@ -134,11 +158,11 @@ class ShiftPattern(models.Model):
 
     @classmethod
     def generate_assignments(cls, year, month):
-        '''有効なパターンを指定月の Assignment に展開する。
+        """有効なパターンを指定月の Assignment に展開する。
 
         既に同じ（従業員×利用者×日付）の割当てがある日はスキップするため、
         個別に編集・削除した例外は上書きされない。戻り値は新規作成件数。
-        '''
+        """
         created = 0
         days_in_month = calendar_module.monthrange(year, month)[1]
         patterns = cls.objects.filter(is_active=True).select_related('employee', 'user')
@@ -148,7 +172,9 @@ class ShiftPattern(models.Model):
                 if target.weekday() != pattern.weekday:
                     continue
                 _, was_created = Assignment.objects.get_or_create(
-                    employee=pattern.employee, user=pattern.user, date=target,
+                    employee=pattern.employee,
+                    user=pattern.user,
+                    date=target,
                     defaults={
                         'start_time': pattern.start_time,
                         'end_time': pattern.end_time,
@@ -162,13 +188,16 @@ class ShiftPattern(models.Model):
 
 class Attendance(models.Model):
     """出退勤記録（Slackのボタン押下または画面から登録）"""
+
     class Kind(models.TextChoices):
         CLOCK_IN = 'in', '出勤'
         CLOCK_OUT = 'out', '退勤'
 
     employee = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
-        verbose_name='従業員', related_name='attendances',
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        verbose_name='従業員',
+        related_name='attendances',
     )
     date = models.DateField('日付')
     kind = models.CharField('種別', max_length=3, choices=Kind.choices)

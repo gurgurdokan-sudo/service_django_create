@@ -5,8 +5,8 @@ import logging
 import time
 from datetime import date
 
-from django.contrib.auth.decorators import login_not_required
 from django.conf import settings
+from django.contrib.auth.decorators import login_not_required
 from django.db import transaction
 from django.http import (
     HttpResponse,
@@ -123,11 +123,11 @@ def _handle_save_assignments(payload, office, target_date, action):
             for user_id, selected_employee_ids in selections.items():
                 # 選択から外されたスタッフの日報担当フラグを解除
                 Assignment.objects.filter(
-								    user_id=user_id,
-								    date=target_date,
-								    is_daily_reporter=True,
-								    employee__office_id=office.pk,  # 追加：自事業所のスタッフに限定
-								).exclude(
+                    user_id=user_id,
+                    date=target_date,
+                    is_daily_reporter=True,
+                    employee__office_id=office.pk,  # 自事業所のスタッフに限定
+                ).exclude(
                     employee_id__in=selected_employee_ids,
                 ).update(is_daily_reporter=False)
 
