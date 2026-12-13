@@ -9,7 +9,7 @@ https://docs.djangoproject.com/en/6.0/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
-
+import json
 import os
 from pathlib import Path
 import dotenv
@@ -27,11 +27,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-# 本番では環境変数 DJANGO_SECRET_KEY を必ず設定すること（デフォルト値は開発用）
-SECRET_KEY = os.environ.get(
-    'DJANGO_SECRET_KEY',
-    'django-insecure-e89z)=0=zoowztki2ds97+ji3fh7ru3zgvjh4c@r$=($mfxt^s',
+PUBLIC_SITE_OFFICES = json.loads(
+    os.environ.get("PUBLIC_SITE_OFFICES", "{}")
 )
 
 # SECURITY WARNING: don't run with debug turned on in production!

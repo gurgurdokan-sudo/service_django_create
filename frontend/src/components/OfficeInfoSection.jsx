@@ -5,7 +5,10 @@ const PENDING_LABEL = '公開前確認中（正式公開時に記載します）
 
 export function OfficeInfoSection({ onNavigate, officeInfo }) {
   const OFFICE_INFO = officeInfo;
-
+  const fullAddress =
+    [OFFICE_INFO.postalCode, OFFICE_INFO.address]
+      .filter(Boolean)
+      .join(' ') || PENDING_LABEL;
   const rows = [
     { label: '事業所名', value: OFFICE_INFO.name },
     { label: '提供サービス', value: OFFICE_INFO.serviceType || PENDING_LABEL },

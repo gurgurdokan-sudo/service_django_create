@@ -19,7 +19,7 @@ function getInitialSection() {
   return VALID_SECTIONS.has(hash) ? hash : 'about';
 }
 
-export function HomePage() {
+export function HomePage({ publicSiteData }) {
   const [activeSection, setActiveSection] = useState(getInitialSection);
 
   useEffect(() => {
