@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from dashboard.utils import send_slack_message
 from dashboard.models import Office, ServicePlan
 from employees.models import Assignment, Attendance, Staff
 
@@ -204,6 +205,12 @@ def _handle_attendance_clock(payload, office, actor, target_date, action):
     except Exception:
         logger.exception("Failed to save Slack attendance / reporter assignment")
         return HttpResponse(status=500)
+    # 保存完了通知をSlackに送信
+    send_slack_message(
+        office,
+        office._slack_channel,
+        f"{target_date:%Y年%m月%d日} の日報担当を保存しました（登録者: {actor}）",
+    )
 
     return HttpResponse(status=200)
 
