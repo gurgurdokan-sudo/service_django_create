@@ -29,6 +29,7 @@ ACTION_CLOCK_IN = "clock_in"
 ACTION_CLOCK_OUT = "clock_out"
 BLOCK_DAILY_REPORTER = "daily_reporter_block"
 ACTION_SELECT_REPORTER_USERS = "select_daily_reporter_users"
+ACTION_SELECT_ASSIGNEES = "select_assignees"
 
 
 def _valid_slack_signature(request):
@@ -171,6 +172,13 @@ def slack_interactions(request):
         return HttpResponseBadRequest("予期しないinteraction type")
 
     actions = payload.get("actions", [])
+
+    if any(
+            action.get("action_id") in (ACTION_SELECT_ASSIGNEES, ACTION_SELECT_REPORTER_USERS)
+            for action in actions
+    ):
+        return HttpResponse(status=200)
+    
     target_action = next(
         (
             action
