@@ -8,6 +8,7 @@ from datetime import date
 from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
 from django.db import transaction
+from django.db.models import QuerySet
 from django.http import (
     HttpResponse,
     HttpResponseBadRequest,
@@ -19,7 +20,7 @@ from django.views.decorators.http import require_POST
 
 from dashboard.utils import send_slack_message
 from dashboard.models import Office, ServicePlan, UseUser
-from employees.models import Assignment, Attendance, Staff
+from employees.models import Assignment, Staff
 
 logger = logging.getLogger(__name__)
 
@@ -58,7 +59,7 @@ def _valid_slack_signature(request):
 def _get_scheduled_user_ids(office, target_date, user_ids):
     if not user_ids:
         return set()
-    plans = ServicePlan.objects.filter(
+    plans: QuerySet[ServicePlan] = ServicePlan.objects.filter(
         monthly_record__office=office,
         year=target_date.year,
         month=target_date.month,
@@ -72,7 +73,7 @@ def _get_scheduled_user_ids(office, target_date, user_ids):
     }
 
 
-def _handle_save_assignments(payload, office, actor, target_date, action):
+def _handle_save_assignments(payload, office, actor, target_date, _action):
     state_values = payload.get("state", {}).get("values")
     if not isinstance(state_values, dict):
         return HttpResponseBadRequest("選択された値が不足しています")
@@ -120,6 +121,7 @@ def _handle_save_assignments(payload, office, actor, target_date, action):
         if valid_employee_ids != employee_ids:
             return HttpResponseForbidden("Invalid staff selection")
 
+    user_name = None
     try:
         with transaction.atomic():
             for user_id, selected_employee_ids in selections.items():
@@ -143,7 +145,7 @@ def _handle_save_assignments(payload, office, actor, target_date, action):
                     )
                     user_name = UseUser.objects.get(pk=user_id).name
 
-    except Exception:
+    except (TypeError ,ValueError):
         logger.exception("Failed to save Slack assignment")
         return HttpResponse(status=500)
 

@@ -20,10 +20,13 @@ class OfficeEntryMixin(LoginRequiredMixin):
         office_id = getattr(self.request.user, 'office_id', None)
         if not self.request.user.is_active or not office_id:
             return qs.none()
+        qs = qs.annotate(
+            entry_month=TruncMonth('date', output_field=DateField())
+        )
         matching_month = ServiceMonthlyRecord.objects.filter(
             user_id=OuterRef('user_id'),
             office_id=office_id,
-            date=TruncMonth(OuterRef('date'), output_field=DateField()),
+            date=OuterRef('entry_month'),
         )
         return qs.filter(Exists(matching_month))
 
