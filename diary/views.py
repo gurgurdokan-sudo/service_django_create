@@ -7,6 +7,7 @@ from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.utils.cache import patch_cache_control
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import generic
 
 from dashboard.models import ServiceMonthlyRecord
@@ -17,11 +18,21 @@ from .models import Entry
 
 class OfficeEntryMixin(LoginRequiredMixin):
     # 利用者・日報月・所属事業所が一致する日報だけを取得する。
-    # 月間提供表を日報の所属判定に使う暫定案。運用確認とテストが必要。
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context['can_toggle_public'] = has_delete_permission(self.request.user)
-        return context
+    # 月間提供表を日報の所属判定に使う暫定案。
+    def get_queryset(self):
+        qs = super().get_queryset()
+        office_id = getattr(self.request.user, 'office_id', None)
+        if not self.request.user.is_active or not office_id:
+            return qs.none()
+        qs = qs.annotate(
+            entry_month=TruncMonth('date', output_field=DateField())
+        )
+        matching_month = ServiceMonthlyRecord.objects.filter(
+            user_id=OuterRef('user_id'),
+            office_id=office_id,
+            date=OuterRef('entry_month'),
+        )
+        return qs.filter(Exists(matching_month))
 
 
 class OfficeFormMixin:
@@ -69,7 +80,11 @@ class EntryTogglePublicView(OfficeEntryMixin, generic.View):
             messages.success(request, f'「{entry.title}」を非公開に戻しました。')
 
         next_url = request.POST.get('next')
-        if next_url:
+        if next_url and url_has_allowed_host_and_scheme(
+                url=next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+        ):
             return redirect(next_url)
         return redirect('diary:list')
 
