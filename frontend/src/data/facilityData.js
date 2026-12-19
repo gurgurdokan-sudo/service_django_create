@@ -147,16 +147,17 @@ export const USAGE_STEPS = [
  * 事業所情報（公開前に実際の事業所情報へ差し替えてください）
  * - 未設定（空文字）の項目は「公開前確認中」の案内表示になり、ダミー番号の誤発信を防ぎます。
  */
+// 運営法人: 株式会社NCB（2010年10月1日開設）／定員: 8名／FAX: 048-487-7006
 export const OFFICE_INFO = {
   name: '民の家（たみのいえ）',
-  serviceType: '通所介護・介護予防等（正式な指定区分を確認のうえ記載）',
-  postalCode: '',
-  address: '',
-  phone: '',
-  phoneHours: '',
-  businessDays: '',
-  businessHours: '',
-  holidays: '',
+  serviceType: '地域密着型通所介護',
+  postalCode: '352-0014',
+  address: '埼玉県新座市栄5-1-10',
+  phone: '048-482-1877',
+  phoneHours: '月〜土曜 9:00〜18:00',
+  businessDays: '月〜土曜',
+  businessHours: '9:00〜18:00（延長可）',
+  holidays: '日曜定休（年末年始・夏期休暇・祝日等は休みあり）',
   access: '',
   mapUrl: '',
   careManagerNote:
