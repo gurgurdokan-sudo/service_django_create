@@ -300,6 +300,7 @@ class Command(BaseCommand):
                     created += 1
                     continue
 
+                today = datetime.today()
                 entry = Entry.objects.create(
                     user=report_user,
                     date=posted_at.date(),
@@ -307,6 +308,7 @@ class Command(BaseCommand):
                     body=body,
                     slack_ts=msg['ts'],
                     is_public=is_public,
+                    published_at=today if is_public else '',
                 )
                 image_warning = self.attach_image(client, entry, msg)
                 if image_warning:

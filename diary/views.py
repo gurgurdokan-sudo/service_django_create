@@ -6,6 +6,7 @@ from django.db.models.functions import TruncMonth
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
+from django.utils import timezone
 from django.utils.cache import patch_cache_control
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import generic
@@ -93,12 +94,16 @@ class EntryTogglePublicView(LoginRequiredMixin, generic.View):
         entry:Entry
         entry = get_object_or_404(qs, pk=pk)
         entry.is_public = not entry.is_public
-        entry.save(update_fields=['is_public', 'updated_at'])
+        update_fields=['is_public', 'updated_at']
 
         if entry.is_public:
+            entry.published_at = timezone.now()
+            update_fields.append('published_at')
             messages.success(request, f'「{entry.title}」を公開しました。')
         else:
             messages.success(request, f'「{entry.title}」を非公開に戻しました。')
+
+        entry.save(update_fields=update_fields)
 
         next_url = request.POST.get('next')
         if next_url and url_has_allowed_host_and_scheme(

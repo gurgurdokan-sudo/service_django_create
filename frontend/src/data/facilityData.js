@@ -151,9 +151,13 @@ export const USAGE_STEPS = [
 export const OFFICE_INFO = {
   name: '民の家（たみのいえ）',
   serviceType: '地域密着型通所介護',
+  operator: '株式会社NCB',
+  openedAt: '2010年10月1日',
+  capacity: '8名',
   postalCode: '352-0014',
   address: '埼玉県新座市栄5-1-10',
   phone: '048-482-1877',
+  fax: '048-487-7006',
   phoneHours: '月〜土曜 9:00〜18:00',
   businessDays: '月〜土曜',
   businessHours: '9:00〜18:00（延長可）',
@@ -168,11 +172,13 @@ export const OFFICE_INFO = {
  * - 募集を停止する場合は `isHiringActive: false` にしてください。
  * - 各求人も `isPublished: false` で個別に非公開へ切り替えられます。
  */
-export const RECRUIT_CONFIG = {
-  isHiringActive: true,
-  pausedNotice: '現在、新規のスタッフ募集は一時休止しております。募集再開時はこちらのページでお知らせいたします。',
-  applicationNote:
-    'ご応募・施設見学は、事業所のお電話窓口にて受け付けております。履歴書等の個人情報はWeb上ではお預かりしておりません。',
+export const FACILITY_INFO = {
+  address: `〒${OFFICE_INFO.postalCode} ${OFFICE_INFO.address}`,
+  telFax: `TEL: ${OFFICE_INFO.phone} / FAX: ${OFFICE_INFO.fax}`,
+  operator: `${OFFICE_INFO.operator}（${OFFICE_INFO.openedAt}開設）`,
+  capacity: OFFICE_INFO.capacity,
+  hours: `${OFFICE_INFO.businessDays} ${OFFICE_INFO.businessHours}`,
+  access: OFFICE_INFO.access,
 };
 
 export const RECRUIT_JOBS = [
