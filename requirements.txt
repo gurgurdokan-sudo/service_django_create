@@ -12,3 +12,4 @@ pydantic
 dotenv
 pypdf
 slack_sdk
+gunicorn
