@@ -67,7 +67,7 @@ export function Hero({ onNavigate }) {
         <div className="lg:col-span-6 flex flex-col justify-between bg-white rounded-3xl border border-stone-200 p-7 sm:p-10 shadow-[0_8px_30px_rgb(28,25,23,0.04)]">
           <div>
             <p className="text-sm font-bold text-emerald-700 tracking-wide">
-              地域ケアホーム · 民の家（たみのいえ）
+              デイサービス・宅老所 民の家（たみのいえ）
             </p>
             <h1
               id="hero-heading"
@@ -81,8 +81,7 @@ export function Hero({ onNavigate }) {
               場所。
             </h1>
             <p className="mt-5 text-base text-stone-600 leading-relaxed max-w-xl">
-              「民の家」は、おひとりおひとりのペースや暮らしのリズムを大切にする家庭的な施設です。
-              木のぬくもりあふれる空間で、温かいお食事やおしゃべりを楽しみながら、安心の毎日をお過ごしいただけます。
+              民家を利用したアットホーム空間で、お一人おひとりの心と身体に寄り添いながら、みんなで食卓を囲んだり、のんびり入浴したりと、その方のペースに合わせた毎日をお過ごしいただけます。
             </p>
           </div>
 
@@ -186,7 +185,7 @@ export function Hero({ onNavigate }) {
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950/75 via-stone-950/30 to-transparent p-6 sm:p-7">
                   <p className="text-xs font-medium text-amber-200">
-                    公開用写真 · {HERO_PHOTO.captionTitle}
+                    {HERO_PHOTO.captionTitle}
                   </p>
                   <p className="mt-1 text-sm sm:text-base font-bold text-white">
                     {HERO_PHOTO.captionSubtitle}

@@ -125,7 +125,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        Staff = get_user_model()
+        staff = get_user_model()
         offices = Office.objects.all().order_by('id')
 
         if not offices.exists():
@@ -134,6 +134,7 @@ class Command(BaseCommand):
 
         total_created = total_skipped = 0
 
+        office: Office
         for office in offices:
             warnings = []
 
@@ -142,17 +143,17 @@ class Command(BaseCommand):
                 self.warn(warnings, f'[事業所ID={office.pk}] Slack Botトークンが未設定です。')
                 continue
 
-            channel_id = self.get_channel_id(office)
+            channel_id = office.channel
             if not channel_id:
                 self.warn(warnings, f'[事業所ID={office.pk}] チャンネルIDが未設定です。')
                 continue
 
             client = SlackClient(token)
 
-            # is_staff / is_superuser の絞り込みはしない（事務所管理者の提出に対応）
+            # 事務所に紐づく slack_user_id を設定済みのスタッフ
             staff_by_slack_id = {
                 s.slack_user_id: s
-                for s in Staff.objects.filter(
+                for s in staff.objects.filter(
                     office=office, is_active=True,
                 ).exclude(slack_user_id__isnull=True).exclude(slack_user_id='')
             }
@@ -307,9 +308,6 @@ class Command(BaseCommand):
             # 通知自体の失敗で取り込み結果を失わないよう、ログにだけ残す
             self.stderr.write(f'Slackへの警告通知に失敗しました: {e}')
 
-    def get_channel_id(self, office):
-        """事業所モデルのチャンネルIDを返す。未設定なら None（JSONには落とさない）"""
-        return getattr(office, 'slack_channel_id', None) or None
 
     def parse_report(self, text):
         """定型フォーマット（利用者・ご様子・報告）をパースする。一致しない場合は None"""

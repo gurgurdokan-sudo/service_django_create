@@ -32,6 +32,7 @@ replacements = {
     "businessDays": "月〜土曜",
     "businessHours": "9:00〜18:00（延長可）",
     "holidays": "日曜定休（年末年始・夏期休暇・祝日等は休みあり）",
+    "access": "西武池袋線 XX駅よりバス「XX」下車、徒歩XX分",
 }
 for key, value in replacements.items():
     t, n = re.subn(rf"({key}:\s*)'[^']*'", rf"\g<1>'{value}'", t, count=1)

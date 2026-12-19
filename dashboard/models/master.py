@@ -159,7 +159,7 @@ class Office(models.Model):
         return self._slack_bot_token
     @property
     def channel(self):
-        return self._slack_channel
+        return self._slack_channel or None
     @property
     def display_postal_code(self):
         digits = re.sub(r"\D", "", self._postal_code or "")

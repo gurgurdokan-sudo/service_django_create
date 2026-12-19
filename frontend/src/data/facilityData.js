@@ -23,10 +23,10 @@ export const NAV_ITEMS = [
 ];
 
 export const HERO_PHOTO = {
-  src: heroLivingImg,
-  alt: '明るい陽射しが差し込む民の家のリビング空間と緑あふれる庭の眺め',
-  captionTitle: '陽だまりのリビング',
-  captionSubtitle: '大きな窓とお庭に囲まれた、明るく開放的な共有スペース',
+  src: heroLivingImg, // 変数名も heroExteriorImg などに変えるとより分かりやすいです
+  alt: '「民の家」の看板が迎える、施設の外観',
+  captionTitle: '民の家の外観',
+  captionSubtitle: 'みんなが気軽に集う場所「民の家」',
 };
 
 /**
