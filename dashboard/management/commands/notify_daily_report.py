@@ -1,11 +1,131 @@
+import json
 import re
 
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from dashboard.models import Office
+from dashboard.models import Office, UseUser
 from dashboard.utils import send_slack_message
+from diary.models import Entry
 from employees.models import Staff
+
+
+def build_daily_report_modal(office, channel_id, target_date, assigned_users):
+    options = [
+        {
+            "text": {"type": "plain_text", "text": user.name[:75]},
+            "value": str(user.pk),
+        }
+        for user in assigned_users
+    ]
+    if not options:
+        raise ValueError("担当利用者が0件のためモーダルを生成できません。")
+
+    mood_field = Entry._meta.get_field("mood")
+    mood_choices = getattr(mood_field, "choices", None) or []
+    mood_options = [
+        {
+            "text": {"type": "plain_text", "text": str(label)[:75]},
+            "value": str(value),
+        }
+        for value, label in mood_choices
+    ]
+
+    blocks = [
+        {
+            "type": "input",
+            "block_id": "user_block",
+            "label": {"type": "plain_text", "text": "利用者"},
+            "element": {
+                "type": "static_select",
+                "action_id": "user_select",
+                "placeholder": {"type": "plain_text", "text": "利用者を選択"},
+                "options": options,
+            },
+        },
+        {
+            "type": "input",
+            "block_id": "title_block",
+            "label": {"type": "plain_text", "text": "タイトル"},
+            "element": {"type": "plain_text_input", "action_id": "title_input"},
+        },
+        {
+            "type": "input",
+            "block_id": "body_block",
+            "label": {"type": "plain_text", "text": "ご様子・報告"},
+            "element": {
+                "type": "plain_text_input",
+                "action_id": "body_input",
+                "multiline": True,
+            },
+        },
+    ]
+
+    if mood_options:
+        blocks.append(
+            {
+                "type": "input",
+                "block_id": "mood_block",
+                "label": {"type": "plain_text", "text": "気分"},
+                "element": {
+                    "type": "static_select",
+                    "action_id": "mood_select",
+                    "options": mood_options,
+                },
+            }
+        )
+
+    metadata = json.dumps(
+        {
+            "office_id": office.pk,
+            "channel_id": channel_id,
+            "date": target_date.isoformat(),
+        },
+        separators=(",", ":"),
+    )
+
+    return {
+        "type": "modal",
+        "callback_id": "daily_report_submit",
+        "private_metadata": metadata,
+        "title": {"type": "plain_text", "text": "日報入力"},
+        "submit": {"type": "plain_text", "text": "送信"},
+        "close": {"type": "plain_text", "text": "キャンセル"},
+        "blocks": blocks,
+    }
+
+
+def build_daily_report_prompt_blocks(office, channel_id, target_date, mentions):
+    prompt_text = (
+        f"{mentions}\n"
+        f"{target_date:%m月%d日}の日報をお願いします。\n"
+        "下のボタンから日報を入力してください。"
+    )
+    metadata = json.dumps(
+        {
+            "office_id": office.pk,
+            "channel_id": channel_id,
+            "date": target_date.isoformat(),
+        },
+        separators=(",", ":"),
+    )
+    return prompt_text, [
+        {
+            "type": "section",
+            "text": {"type": "mrkdwn", "text": prompt_text},
+        },
+        {
+            "type": "actions",
+            "elements": [
+                {
+                    "type": "button",
+                    "text": {"type": "plain_text", "text": "日報を書く"},
+                    "action_id": "open_daily_report_modal",
+                    "value": metadata,
+                }
+            ],
+        },
+    ]
 
 
 class Command(BaseCommand):
@@ -19,11 +139,6 @@ class Command(BaseCommand):
             help="対象事業所のID",
         )
         parser.add_argument(
-            "--channel-id",
-            required=True,
-            help="日報を投稿するSlackチャンネルのID",
-        )
-        parser.add_argument(
             "--dry-run",
             action="store_true",
             help="Slackへ送信せず、設定のみ確認する",
@@ -31,15 +146,14 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         office_id = options["office_id"]
-        channel_id = options["channel_id"].strip()
-
-        # SlackのチャンネルIDを指定する。チャンネル名ではない。
-        if not re.fullmatch(r"[CG][A-Z0-9]+", channel_id):
-            raise CommandError("チャンネルIDの形式を確認してください。")
 
         office = Office.objects.filter(pk=office_id).first()
         if office is None:
             raise CommandError("指定された事業所がありません。")
+
+        channel_id = (office.channel or "").strip()
+        if not channel_id:
+            raise CommandError("事業所のSlackチャンネルIDが未設定です。")
 
         # その事業所の有効な管理者を対象とする
         admins_zim = list(
@@ -64,23 +178,40 @@ class Command(BaseCommand):
             raise CommandError("管理者のSlackユーザーIDが重複しています。")
 
         today = timezone.localdate()
-        mentions = " ".join(f"<@{slack_id}>" for slack_id in slack_ids)
-
-        text = (
-            f"{mentions}\n"
-            f"{today:%m月%d日}の日報をお願いします。\n"
-            "このチャンネルに感想・報告と写真1枚を投稿してください。"
+        report_users = list(
+            UseUser.objects.filter(
+                assignments__date=today,
+                assignments__is_daily_reporter=True,
+                monthly_records__office=office,
+                monthly_records__date__year=today.year,
+                monthly_records__date__month=today.month,
+            ).distinct()
         )
+
+        if not report_users:
+            self.stdout.write("対象の利用者が存在しない為正常終了")
+            return
 
         if options["dry_run"]:
             self.stdout.write(
                 self.style.SUCCESS(
-                    f"設定確認OK: 事業所ID={office_id}, 管理者={len(slack_ids)}名"
+                    f"設定確認OK: 事業所ID={office_id}, チャンネル={channel_id}, "
+                    f"管理者={len(slack_ids)}名, 対象利用者={len(report_users)}名"
                 )
             )
             return
 
-        if not send_slack_message(office, channel_id, text):
+        mentions = " ".join(f"<@{slack_id}>" for slack_id in slack_ids)
+        text, blocks = build_daily_report_prompt_blocks(
+            office, channel_id, today, mentions
+        )
+
+        try:
+            sent = send_slack_message(office, channel_id, text, blocks=blocks)
+        except TypeError:
+            sent = send_slack_message(office, channel_id, text)
+
+        if not sent:
             raise CommandError("Slackへの送信に失敗しました。")
 
         self.stdout.write(self.style.SUCCESS("日報の投稿依頼を送信しました。"))

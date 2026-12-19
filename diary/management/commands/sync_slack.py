@@ -1,16 +1,16 @@
-"""Slackチャンネルの定型フォーマットメッセージを日報に取り込む管理コマンド
+"""Slackチャンネルの定型フォーマットメッセージをサイト公開用日報に取り込む管理コマンド
 
 使い方:
     python manage.py sync_slack
     python manage.py sync_slack --days 2
+    python manage.py sync_slack --draft
     python manage.py sync_slack --dry-run
     python manage.py sync_slack --no-notify   # スキップ時のSlack通知を止める
 
 前提:
-    - Office.slack_channel_id に取り込み元チャンネルIDが入っていること
-      （未設定の事業所はスキップする。JSONへのフォールバックはしない）
-    - Office._slack_bot_token にBotトークンが入っていること
-    - スタッフの slack_user_id が登録されていること
+- Office.channel に取り込み元チャンネルIDが入っていること
+- Office._slack_bot_token にBotトークンが入っていること
+- スタッフの slack_user_id が登録されていること
 
 投稿フォーマット:
     利用者: ○○○○
@@ -53,8 +53,9 @@ FORMAT_PATTERN = re.compile(
 
 def normalize_name(name):
     """氏名比較用の正規化（空白除去・敬称除去）"""
-    name = re.sub(r'[\s　]+', '', name or '')
+    name = re.sub(r'[\s ]+', '', name or '')
     return re.sub(r'(様|さん)$', '', name)
+
 
 class _BearerRedirectHandler(urllib.request.HTTPRedirectHandler):
     def __init__(self, token):
@@ -72,6 +73,8 @@ class _BearerRedirectHandler(urllib.request.HTTPRedirectHandler):
             ):
                 new_req.add_header('Authorization', f'Bearer {self.token}')
         return new_req
+
+
 class SlackClient:
     """urllib だけで動く最小限のSlack APIクライアント"""
 
@@ -139,7 +142,7 @@ class SlackClient:
 
 
 class Command(BaseCommand):
-    help = '全事務所のSlackチャンネルから定型フォーマットのメッセージを日報に取り込む'
+    help = '全事務所のSlackチャンネルから定型フォーマットのメッセージをサイト公開用日報に取り込む'
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -147,6 +150,11 @@ class Command(BaseCommand):
             type=int,
             default=1,
             help='何日前まで遡って取得するか（デフォルト: 1＝当日運用向け）',
+        )
+        parser.add_argument(
+            '--draft',
+            action='store_true',
+            help='is_public=False（非公開）で取り込む',
         )
         parser.add_argument(
             '--dry-run',
@@ -160,8 +168,9 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        staff = get_user_model()
+        user_model = get_user_model()
         offices = Office.objects.all().order_by('id')
+        is_public = not options['draft']
 
         if not offices.exists():
             self.stdout.write('対象の事業所がありません。')
@@ -188,7 +197,7 @@ class Command(BaseCommand):
             # 事務所に紐づく slack_user_id を設定済みのスタッフ（辞書）
             staff_by_slack_id = {
                 s.slack_user_id: s
-                for s in staff.objects.filter(
+                for s in user_model.objects.filter(
                     office=office,
                     is_active=True,
                 ).exclude(slack_user_id__isnull=True).exclude(slack_user_id='')
@@ -213,23 +222,11 @@ class Command(BaseCommand):
                 if m.get('user') in staff_by_slack_id
                 and m.get('type') == 'message'
                 and not m.get('subtype')
+                and not m.get('bot_id')
                 and m.get('text', '').strip()
                 # APIトークン等の機密文字列を含むメッセージは日報にしない
                 and not re.search(r'xox[a-z]-[0-9A-Za-z-]+', m.get('text', ''))
             ]
-
-            # --- 一時デバッグ出力 ---
-            self.stdout.write(
-                f'[debug] office={office.pk} channel={channel_id} '
-                f'fetched={len(messages)} targets={len(targets)} '
-                f'registered_users={list(staff_by_slack_id.keys())}'
-            )
-            for m in messages:
-                self.stdout.write(
-                    f"[debug] user={m.get('user')} subtype={m.get('subtype')} "
-                    f"text={m.get('text', '')[:40]!r}"
-                )
-            # ------------------------
 
             created = skipped = 0
             for msg in sorted(targets, key=lambda m: m['ts']):
@@ -268,7 +265,7 @@ class Command(BaseCommand):
                     skipped += 1
                     continue
 
-                report_user:UseUser = report_users[0]
+                report_user: UseUser = report_users[0]
 
                 # フォーマットに書かれた利用者名と割り当て先が一致するか検証する
                 if normalize_name(parsed['user']) != normalize_name(report_user.name):
@@ -297,7 +294,8 @@ class Command(BaseCommand):
                 if options['dry_run']:
                     self.stdout.write(
                         f'[dry-run] [事業所ID={office.pk}] '
-                        f'{posted_at:%Y-%m-%d %H:%M} {staff} -> {report_user}: {title}'
+                        f'{posted_at:%Y-%m-%d %H:%M} {staff} -> {report_user}: {title} '
+                        f'(is_public={is_public})'
                     )
                     created += 1
                     continue
@@ -308,6 +306,7 @@ class Command(BaseCommand):
                     title=title,
                     body=body,
                     slack_ts=msg['ts'],
+                    is_public=is_public,
                 )
                 image_warning = self.attach_image(client, entry, msg)
                 if image_warning:
@@ -319,7 +318,8 @@ class Command(BaseCommand):
                     )
                 self.stdout.write(
                     f'取り込み [事業所ID={office.pk}]: '
-                    f'{posted_at:%Y-%m-%d %H:%M} {staff} -> {report_user}: {title}'
+                    f'{posted_at:%Y-%m-%d %H:%M} {staff} -> {report_user}: {title} '
+                    f'(is_public={is_public})'
                 )
                 created += 1
 
@@ -352,7 +352,6 @@ class Command(BaseCommand):
         except CommandError as e:
             # 通知自体の失敗で取り込み結果を失わないよう、ログにだけ残す
             self.stderr.write(f'Slackへの警告通知に失敗しました: {e}')
-
 
     def parse_report(self, text):
         """定型フォーマット（利用者・ご様子・報告）をパースする。一致しない場合は None"""
