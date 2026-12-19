@@ -61,6 +61,7 @@ def public_entries(request):
     entries = list(qs.order_by('-effective_published_at', '-date', '-id')[:8])
 
     data = []
+    entry: Entry
     for entry in entries:
         published_dt = entry.published_at or (
             entry.created_at if has_created_at and entry.created_at else _entry_date_to_dt(entry)
@@ -80,8 +81,9 @@ def public_entries(request):
     return Response(data)
 
 
-def public_entry_image(request, pk):
+def public_entry_image(_request, pk):
     """公開フラグがONかつ画像ありの日報の画像のみ返す（非公開・画像なしは404）"""
+    entry: Entry
     entry = get_object_or_404(
         Entry.objects.exclude(Q(image__isnull=True) | Q(image='')),
         pk=pk,

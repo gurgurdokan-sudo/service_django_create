@@ -180,6 +180,12 @@ export const FACILITY_INFO = {
   hours: `${OFFICE_INFO.businessDays} ${OFFICE_INFO.businessHours}`,
   access: OFFICE_INFO.access,
 };
+export const RECRUIT_CONFIG = {
+  isHiringActive: true,
+  pausedNotice: '現在、新規のスタッフ募集は一時休止しております。募集再開時はこちらのページでお知らせいたします。',
+  applicationNote:
+    'ご応募・施設見学は、事業所のお電話窓口にて受け付けております。履歴書等の個人情報はWeb上ではお預かりしておりません。',
+};
 
 export const RECRUIT_JOBS = [
   {

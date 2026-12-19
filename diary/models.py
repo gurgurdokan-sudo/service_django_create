@@ -10,11 +10,20 @@ class Entry(models.Model):
         BAD = 'bad', '😞 いまいち'
         TERRIBLE = 'terrible', '😢 最悪'
 
-    user = models.ForeignKey(UseUser, verbose_name='利用者',on_delete=models.CASCADE)
+    user = models.ForeignKey(
+        UseUser, verbose_name='利用者',
+        null=True, blank=True, on_delete=models.SET_NULL,
+    )
     title = models.CharField(verbose_name='タイトル', max_length=200)
     body = models.TextField(verbose_name='本文')
     date = models.DateField(verbose_name='日付')
-    published_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    category = models.CharField(
+        verbose_name='種別', default='diary', max_length=20,
+        choices=[('event','event'), ('diary','diary')],
+    )
+    published_at = models.DateTimeField(
+        verbose_name='公開日付', null=True, blank=True, db_index=True
+    )
     is_public = models.BooleanField(verbose_name="公開Flag", default=False)
     mood = models.CharField(
         verbose_name='気分', max_length=10, choices=Mood, default=Mood.NORMAL

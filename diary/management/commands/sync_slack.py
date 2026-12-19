@@ -1,4 +1,4 @@
-"""Slackチャンネルの定型フォーマットメッセージをサイト公開用日報に取り込む管理コマンド
+"""Slackチャンネルの画像付き投稿をサイト公開用イベント（Entry）に取り込む管理コマンド
 
 使い方:
     python manage.py sync_slack
@@ -13,9 +13,9 @@
 - スタッフの slack_user_id が登録されていること
 
 投稿フォーマット:
-    利用者: ○○○○
-    ご様子: （任意）
-    報告: ...
+    1行目: タイトル
+    2行目以降: 本文（任意）
+    ※ 画像添付がない投稿は取り込まない
 
 注意:
     self.stderr.write はターミナル／cronログに出るだけでSlackには届かない。
@@ -30,31 +30,19 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
+from django.utils import timezone
 
 from dashboard.models import Office, UseUser
 from diary.models import Entry
 
-JST = timezone(timedelta(hours=9))
+JST = dt_timezone(timedelta(hours=9))
 API_BASE = 'https://slack.com/api/'
 TITLE_MAX = 80
-
-FORMAT_PATTERN = re.compile(
-    r'利用者\s*[:：]\s*(?P<user>[^\n]+)\s*\n'
-    r'(?:ご様子\s*[:：]\s*(?P<impression>.*?)\s*\n)?'
-    r'報告\s*[:：]\s*(?P<report>.+)',
-    re.DOTALL,
-)
-
-
-def normalize_name(name):
-    """氏名比較用の正規化（空白除去・敬称除去）"""
-    name = re.sub(r'[\s ]+', '', name or '')
-    return re.sub(r'(様|さん)$', '', name)
 
 
 class _BearerRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -142,7 +130,7 @@ class SlackClient:
 
 
 class Command(BaseCommand):
-    help = '全事務所のSlackチャンネルから定型フォーマットのメッセージをサイト公開用日報に取り込む'
+    help = '全事務所のSlackチャンネルから画像付き投稿をイベント（Entry）に取り込む'
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -194,7 +182,6 @@ class Command(BaseCommand):
 
             client = SlackClient(token)
 
-            # 事務所に紐づく slack_user_id を設定済みのスタッフ（辞書）
             staff_by_slack_id = {
                 s.slack_user_id: s
                 for s in user_model.objects.filter(
@@ -221,10 +208,11 @@ class Command(BaseCommand):
                 m for m in messages
                 if m.get('user') in staff_by_slack_id
                 and m.get('type') == 'message'
-                and not m.get('subtype')
                 and not m.get('bot_id')
+                and m.get('subtype') in (None, '', 'file_share')
+                and self.has_image_file(m)
                 and m.get('text', '').strip()
-                # APIトークン等の機密文字列を含むメッセージは日報にしない
+                # APIトークン等の機密文字列を含むメッセージは取り込まない
                 and not re.search(r'xox[a-z]-[0-9A-Za-z-]+', m.get('text', ''))
             ]
 
@@ -235,92 +223,45 @@ class Command(BaseCommand):
                     continue
 
                 raw_text = msg.get('text', '').replace('`', '').strip()
-                parsed = self.parse_report(raw_text)
-                if not parsed:
-                    # フォーマット外の投稿は取り込まない（通常の会話も混ざるため通知もしない）
+                title, body = self.parse_event(raw_text)
+                if not title:
                     skipped += 1
                     continue
 
                 staff = staff_by_slack_id[msg['user']]
                 posted_at = datetime.fromtimestamp(float(msg['ts']), tz=JST)
-
-                report_users = list(
-                    UseUser.objects.filter(
-                        assignments__employee=staff,
-                        assignments__date=posted_at.date(),
-                        assignments__is_daily_reporter=True,
-                        monthly_records__office=office,
-                        monthly_records__date__year=posted_at.year,
-                        monthly_records__date__month=posted_at.month,
-                    ).distinct()[:2]
-                )
-
-                if len(report_users) != 1:
-                    self.warn(
-                        warnings,
-                        f'{posted_at:%Y-%m-%d} <@{msg["user"]}> の日報担当利用者を'
-                        f'一意に特定できません（{len(report_users)}件）。'
-                        '割り当てを確認してください。',
-                    )
-                    skipped += 1
-                    continue
-
-                report_user: UseUser = report_users[0]
-
-                # フォーマットに書かれた利用者名と割り当て先が一致するか検証する
-                if normalize_name(parsed['user']) != normalize_name(report_user.name):
-                    self.warn(
-                        warnings,
-                        f'{posted_at:%Y-%m-%d} <@{msg["user"]}> の投稿は、'
-                        '記載された利用者名が割り当てと一致しないため'
-                        '取り込みませんでした。氏名の書き間違いがないか確認してください。',
-                    )
-                    skipped += 1
-                    continue
-
-                body_parts = [f'利用者: {parsed["user"]}']
-                if parsed['impression']:
-                    body_parts.append(f'ご様子: {parsed["impression"]}')
-                body_parts.append(f'報告: {parsed["report"]}')
-                body = '\n'.join(body_parts)
-
-                first_line = parsed['report'].splitlines()[0].strip() or parsed['user']
-                title = (
-                    (first_line[:TITLE_MAX - 1] + '…')
-                    if len(first_line) > TITLE_MAX
-                    else first_line
-                )
+                fallback_user = self.get_office_fallback_user(office, posted_at)
 
                 if options['dry_run']:
                     self.stdout.write(
                         f'[dry-run] [事業所ID={office.pk}] '
-                        f'{posted_at:%Y-%m-%d %H:%M} {staff} -> {report_user}: {title} '
+                        f'{posted_at:%Y-%m-%d %H:%M} {staff}: {title} '
                         f'(is_public={is_public})'
                     )
                     created += 1
                     continue
 
-                today = datetime.today()
+                published_at = timezone.now() if is_public else None
                 entry = Entry.objects.create(
-                    user=report_user,
+                    user=fallback_user,
                     date=posted_at.date(),
                     title=title,
                     body=body,
                     slack_ts=msg['ts'],
                     is_public=is_public,
-                    published_at=today if is_public else '',
+                    published_at=published_at,
                 )
                 image_warning = self.attach_image(client, entry, msg)
                 if image_warning:
                     self.warn(
                         warnings,
-                        f'{posted_at:%Y-%m-%d} <@{msg["user"]}> の日報は取り込みましたが、'
+                        f'{posted_at:%Y-%m-%d} <@{msg["user"]}> のイベントは取り込みましたが、'
                         f'画像の取得に失敗しました（{image_warning}）。'
                         '画像は手動で添付してください。',
                     )
                 self.stdout.write(
                     f'取り込み [事業所ID={office.pk}]: '
-                    f'{posted_at:%Y-%m-%d %H:%M} {staff} -> {report_user}: {title} '
+                    f'{posted_at:%Y-%m-%d %H:%M} {staff}: {title} '
                     f'(is_public={is_public})'
                 )
                 created += 1
@@ -346,7 +287,7 @@ class Command(BaseCommand):
         if not warnings or options['dry_run'] or options['no_notify']:
             return
         text = (
-            ':warning: 日報の自動取り込みで確認が必要なものがあります。\n'
+            ':warning: イベントの自動取り込みで確認が必要なものがあります。\n'
             + '\n'.join(f'・{w}' for w in warnings)
         )
         try:
@@ -355,16 +296,46 @@ class Command(BaseCommand):
             # 通知自体の失敗で取り込み結果を失わないよう、ログにだけ残す
             self.stderr.write(f'Slackへの警告通知に失敗しました: {e}')
 
-    def parse_report(self, text):
-        """定型フォーマット（利用者・ご様子・報告）をパースする。一致しない場合は None"""
-        match = FORMAT_PATTERN.search(text)
-        if not match:
+    @staticmethod
+    def has_image_file(msg):
+        return any(
+            (f.get('mimetype') or '').startswith('image/')
+            for f in (msg.get('files') or [])
+        )
+
+    @staticmethod
+    def parse_event(text):
+        """1行目をタイトル、2行目以降を本文として返す"""
+        lines = text.splitlines()
+        if not lines:
+            return '', ''
+        first_line = lines[0].strip()
+        if not first_line:
+            return '', ''
+        title = (
+            (first_line[:TITLE_MAX - 1] + '…')
+            if len(first_line) > TITLE_MAX
+            else first_line
+        )
+        body = '\n'.join(lines[1:]).strip()
+        return title, body
+
+    @staticmethod
+    def get_office_fallback_user(office, posted_at):
+        """Entry.user が必須の場合の事業所内フォールバック利用者"""
+        user_field = Entry._meta.get_field('user')
+        if getattr(user_field, 'null', False):
             return None
-        return {
-            'user': match.group('user').strip(),
-            'impression': (match.group('impression') or '').strip(),
-            'report': match.group('report').strip(),
-        }
+        return (
+            UseUser.objects.filter(
+                monthly_records__office=office,
+                monthly_records__date__year=posted_at.year,
+                monthly_records__date__month=posted_at.month,
+            )
+            .order_by('id')
+            .first()
+            or UseUser.objects.order_by('id').first()
+        )
 
     def fetch_messages(self, client, channel_id, days):
         oldest = (datetime.now(tz=JST) - timedelta(days=days)).timestamp()

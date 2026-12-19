@@ -18,7 +18,7 @@ export function ImageWithFallback({
       <div
         role="img"
         aria-label={alt}
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-amber-50 via-stone-100 to-emerald-50 text-stone-600 p-6 text-center ${className}`}
+        className={`flex flex-col items-center justify-center bg-linear-to-br from-amber-50 via-stone-100 to-emerald-50 text-stone-600 p-6 text-center ${className}`}
       >
         <div className="w-12 h-12 rounded-2xl bg-white border border-stone-200 flex items-center justify-center mb-3 shadow-xs">
           <ImageOff className="w-5 h-5 text-amber-600" aria-hidden="true" />
