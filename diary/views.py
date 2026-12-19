@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import DateField, Exists, OuterRef, Q
 from django.db.models.functions import TruncMonth
 from django.http import FileResponse, Http404
-from django.shortcuts import redirect, get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
 from django.utils.cache import patch_cache_control
 from django.views import generic
@@ -18,20 +18,10 @@ from .models import Entry
 class OfficeEntryMixin(LoginRequiredMixin):
     # 利用者・日報月・所属事業所が一致する日報だけを取得する。
     # 月間提供表を日報の所属判定に使う暫定案。運用確認とテストが必要。
-    def get_queryset(self):
-        qs = super().get_queryset()
-        office_id = getattr(self.request.user, 'office_id', None)
-        if not self.request.user.is_active or not office_id:
-            return qs.none()
-        qs = qs.annotate(
-            entry_month=TruncMonth('date', output_field=DateField())
-        )
-        matching_month = ServiceMonthlyRecord.objects.filter(
-            user_id=OuterRef('user_id'),
-            office_id=office_id,
-            date=OuterRef('entry_month'),
-        )
-        return qs.filter(Exists(matching_month))
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['can_toggle_public'] = has_delete_permission(self.request.user)
+        return context
 
 
 class OfficeFormMixin:
@@ -59,29 +49,6 @@ class EntryListView(OfficeEntryMixin, generic.ListView):
         context['keyword'] = self.request.GET.get('q', '')
         return context
 
-
-class EntryDetailView(OfficeEntryMixin, generic.DetailView):
-    model = Entry
-
-
-class EntryCreateView(LoginRequiredMixin, OfficeFormMixin, generic.CreateView):
-    model = Entry
-    form_class = EntryForm
-
-    def form_valid(self, form):
-        messages.success(self.request, '日報を作成しました。')
-        return super().form_valid(form)
-
-
-class EntryUpdateView(OfficeEntryMixin, OfficeFormMixin, generic.UpdateView):
-    model = Entry
-    form_class = EntryForm
-
-    def form_valid(self, form):
-        messages.success(self.request, '日報を更新しました。')
-        return super().form_valid(form)
-
-
 class EntryTogglePublicView(OfficeEntryMixin, generic.View):
     http_method_names = ['post']
 
@@ -105,6 +72,45 @@ class EntryTogglePublicView(OfficeEntryMixin, generic.View):
         if next_url:
             return redirect(next_url)
         return redirect('diary:list')
+
+class EntryDetailView(OfficeEntryMixin, generic.DetailView):
+    model = Entry
+
+
+class EntryCreateView(LoginRequiredMixin, OfficeFormMixin, generic.CreateView):
+    model = Entry
+    form_class = EntryForm
+
+    def form_valid(self, form):
+        messages.success(self.request, '日報を作成しました。')
+        return super().form_valid(form)
+
+
+class EntryUpdateView(OfficeEntryMixin, OfficeFormMixin, generic.UpdateView):
+    model = Entry
+    form_class = EntryForm
+
+    def form_valid(self, form):
+        messages.success(self.request, '日報を更新しました。')
+        return super().form_valid(form)
+
+
+class EntryDeleteView(OfficeEntryMixin, generic.DeleteView):
+    model = Entry
+    success_url = reverse_lazy('diary:list')
+
+    def dispatch(self, request, *args, **kwargs):
+        # 未ログイン時の処理をLoginRequiredMixinに任せる。
+        if request.user.is_authenticated:
+            from employees.permissions import has_delete_permission
+            if not has_delete_permission(request.user):
+                from django.core.exceptions import PermissionDenied
+                raise PermissionDenied('削除権限がありません')
+        return super().dispatch(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        messages.success(self.request, '日報を削除しました。')
+        return super().form_valid(form)
 
 
 class EntryImageView(OfficeEntryMixin, generic.DetailView):
