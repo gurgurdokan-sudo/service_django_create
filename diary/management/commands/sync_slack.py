@@ -94,6 +94,7 @@ class SlackClient:
                 if attempt == attempts:
                     raise
                 time.sleep(2 * attempt)
+        raise RuntimeError('リトライに失敗しました')
 
     def download(self, url):
         """url_private からファイルをダウンロードする"""
@@ -150,18 +151,18 @@ class Command(BaseCommand):
 
             client = SlackClient(token)
 
-            # 事務所に紐づく slack_user_id を設定済みのスタッフ
+            # 事務所に紐づく slack_user_id を設定済みのスタッフ（辞書）
             staff_by_slack_id = {
                 s.slack_user_id: s
                 for s in staff.objects.filter(
-                    office=office, is_active=True,
+                    office=office,
+                    is_active=True,
                 ).exclude(slack_user_id__isnull=True).exclude(slack_user_id='')
             }
             if not staff_by_slack_id:
                 self.warn(
                     warnings,
-                    f'[事業所ID={office.pk}] SlackユーザーIDが登録された'
-                    '有効なスタッフがいません。',
+                    f'[事業所ID={office.pk}] SlackユーザーIDが登録された有効なスタッフがいません。',
                 )
                 self.notify(client, channel_id, warnings, options)
                 continue
@@ -220,10 +221,9 @@ class Command(BaseCommand):
                     skipped += 1
                     continue
 
-                report_user = report_users[0]
+                report_user:UseUser = report_users[0]
 
-                # フォーマットに書かれた利用者名と割り当て先が一致するか検証する。
-                # 一致しないまま取り込むと、別人の日報として保存されてしまう。
+                # フォーマットに書かれた利用者名と割り当て先が一致するか検証する
                 if normalize_name(parsed['user']) != normalize_name(report_user.name):
                     self.warn(
                         warnings,
@@ -264,8 +264,6 @@ class Command(BaseCommand):
                 )
                 image_warning = self.attach_image(client, entry, msg)
                 if image_warning:
-                    # Entry自体は保存済みで slack_ts により再取り込みもされないため、
-                    # 画像だけ後から手当てが必要なことを知らせる
                     self.warn(
                         warnings,
                         f'{posted_at:%Y-%m-%d} <@{msg["user"]}> の日報は取り込みましたが、'
