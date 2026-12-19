@@ -184,6 +184,19 @@ class Command(BaseCommand):
                 and not re.search(r'xox[a-z]-[0-9A-Za-z-]+', m.get('text', ''))
             ]
 
+            # --- 一時デバッグ出力 ---
+            self.stdout.write(
+                f'[debug] office={office.pk} channel={channel_id} '
+                f'fetched={len(messages)} targets={len(targets)} '
+                f'registered_users={list(staff_by_slack_id.keys())}'
+            )
+            for m in messages:
+                self.stdout.write(
+                    f"[debug] user={m.get('user')} subtype={m.get('subtype')} "
+                    f"text={m.get('text', '')[:40]!r}"
+                )
+            # ------------------------
+
             created = skipped = 0
             for msg in sorted(targets, key=lambda m: m['ts']):
                 if Entry.objects.filter(slack_ts=msg['ts']).exists():
