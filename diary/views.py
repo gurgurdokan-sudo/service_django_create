@@ -1,13 +1,16 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
 from django.db.models import DateField, Exists, OuterRef, Q
 from django.db.models.functions import TruncMonth
 from django.http import FileResponse, Http404
+from django.shortcuts import redirect, get_object_or_404
 from django.urls import reverse_lazy
 from django.utils.cache import patch_cache_control
 from django.views import generic
 
 from dashboard.models import ServiceMonthlyRecord
+from employees.permissions import has_delete_permission
 from .forms import EntryForm
 from .models import Entry
 
@@ -79,22 +82,29 @@ class EntryUpdateView(OfficeEntryMixin, OfficeFormMixin, generic.UpdateView):
         return super().form_valid(form)
 
 
-class EntryDeleteView(OfficeEntryMixin, generic.DeleteView):
-    model = Entry
-    success_url = reverse_lazy('diary:list')
+class EntryTogglePublicView(OfficeEntryMixin, generic.View):
+    http_method_names = ['post']
 
     def dispatch(self, request, *args, **kwargs):
-        # 未ログイン時の処理をLoginRequiredMixinに任せる。
         if request.user.is_authenticated:
-            from employees.permissions import has_delete_permission
             if not has_delete_permission(request.user):
-                from django.core.exceptions import PermissionDenied
-                raise PermissionDenied('削除権限がありません')
+                raise PermissionDenied('公開状態を変更する権限がありません')
         return super().dispatch(request, *args, **kwargs)
 
-    def form_valid(self, form):
-        messages.success(self.request, '日報を削除しました。')
-        return super().form_valid(form)
+    def post(self, request, pk, *args, **kwargs):
+        entry = get_object_or_404(self.get_queryset(), pk=pk)
+        entry.is_public = not entry.is_public
+        entry.save(update_fields=['is_public', 'updated_at'])
+
+        if entry.is_public:
+            messages.success(request, f'「{entry.title}」を公開しました。')
+        else:
+            messages.success(request, f'「{entry.title}」を非公開に戻しました。')
+
+        next_url = request.POST.get('next')
+        if next_url:
+            return redirect(next_url)
+        return redirect('diary:list')
 
 
 class EntryImageView(OfficeEntryMixin, generic.DetailView):
