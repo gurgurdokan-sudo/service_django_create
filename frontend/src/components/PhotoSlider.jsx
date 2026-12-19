@@ -15,7 +15,7 @@ import { ImageWithFallback } from './ImageWithFallback';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 const PUBLIC_ENTRIES_URL = `${API_BASE}/diary/api/public_entries/`;
-const MAX_DISPLAY_ITEMS = 5;
+const MAX_DISPLAY_ITEMS = 8;
 
 function formatDate(isoDate) {
   if (!isoDate) return '';
