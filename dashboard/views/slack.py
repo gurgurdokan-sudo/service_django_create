@@ -177,9 +177,6 @@ def slack_interactions(request):
     except (json.JSONDecodeError, TypeError):
         return HttpResponseBadRequest("無効なpayload")
 
-    if payload.get("type") != "block_actions":
-        return HttpResponseBadRequest("予期しないinteraction type")
-
     actions = payload.get("actions", [])
 
     if any(
