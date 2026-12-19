@@ -3,7 +3,7 @@
 使い方:
     python manage.py sync_slack
     python manage.py sync_slack --days 2
-    python manage.py sync_slack --draft
+    python manage.py sync_slack --publish
     python manage.py sync_slack --dry-run
     python manage.py sync_slack --no-notify   # スキップ時のSlack通知を止める
 
@@ -37,7 +37,7 @@ from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from dashboard.models import Office, UseUser
+from dashboard.models import Office
 from diary.models import Entry
 
 JST = dt_timezone(timedelta(hours=9))
@@ -140,9 +140,14 @@ class Command(BaseCommand):
             help='何日前まで遡って取得するか（デフォルト: 1＝当日運用向け）',
         )
         parser.add_argument(
+            '--publish',
+            action='store_true',
+            help='is_public=True（公開）で取り込む（デフォルトは非公開）',
+        )
+        parser.add_argument(
             '--draft',
             action='store_true',
-            help='is_public=False（非公開）で取り込む',
+            help='互換用: is_public=False（非公開）で取り込む',
         )
         parser.add_argument(
             '--dry-run',
@@ -158,7 +163,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         user_model = get_user_model()
         offices = Office.objects.all().order_by('id')
-        is_public = not options['draft']
+        is_public = bool(options['publish']) and not options['draft']
 
         if not offices.exists():
             self.stdout.write('対象の事業所がありません。')
@@ -230,20 +235,20 @@ class Command(BaseCommand):
 
                 staff = staff_by_slack_id[msg['user']]
                 posted_at = datetime.fromtimestamp(float(msg['ts']), tz=JST)
-                fallback_user = self.get_office_fallback_user(office, posted_at)
 
                 if options['dry_run']:
                     self.stdout.write(
                         f'[dry-run] [事業所ID={office.pk}] '
                         f'{posted_at:%Y-%m-%d %H:%M} {staff}: {title} '
-                        f'(is_public={is_public})'
+                        f'(category=event, is_public={is_public})'
                     )
                     created += 1
                     continue
 
                 published_at = timezone.now() if is_public else None
                 entry = Entry.objects.create(
-                    user=fallback_user,
+                    user=None,
+                    category='event',
                     date=posted_at.date(),
                     title=title,
                     body=body,
@@ -262,7 +267,7 @@ class Command(BaseCommand):
                 self.stdout.write(
                     f'取り込み [事業所ID={office.pk}]: '
                     f'{posted_at:%Y-%m-%d %H:%M} {staff}: {title} '
-                    f'(is_public={is_public})'
+                    f'(category=event, is_public={is_public})'
                 )
                 created += 1
 
@@ -319,23 +324,6 @@ class Command(BaseCommand):
         )
         body = '\n'.join(lines[1:]).strip()
         return title, body
-
-    @staticmethod
-    def get_office_fallback_user(office, posted_at):
-        """Entry.user が必須の場合の事業所内フォールバック利用者"""
-        user_field = Entry._meta.get_field('user')
-        if getattr(user_field, 'null', False):
-            return None
-        return (
-            UseUser.objects.filter(
-                monthly_records__office=office,
-                monthly_records__date__year=posted_at.year,
-                monthly_records__date__month=posted_at.month,
-            )
-            .order_by('id')
-            .first()
-            or UseUser.objects.order_by('id').first()
-        )
 
     def fetch_messages(self, client, channel_id, days):
         oldest = (datetime.now(tz=JST) - timedelta(days=days)).timestamp()
