@@ -4,22 +4,27 @@ import json
 import logging
 import time
 from datetime import date
+import urllib.request
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_not_required
 from django.db import transaction
 from django.db.models import QuerySet
 from django.http import (
     HttpResponse,
     HttpResponseBadRequest,
-    HttpResponseForbidden,
+    HttpResponseForbidden, JsonResponse,
 )
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from dashboard.management.commands.notify_daily_report import build_daily_report_modal
 from dashboard.utils import send_slack_message
 from dashboard.models import Office, ServicePlan, UseUser
+from diary.models import Entry
 from employees.models import Assignment, Staff
 
 logger = logging.getLogger(__name__)
@@ -183,6 +188,17 @@ def slack_interactions(request):
     ):
         return HttpResponse(status=200)
 
+    payload_type = payload.get("type")
+    if payload_type == "view_submission":
+        if (payload.get("view") or {}).get("callback_id") == "daily_report_submit":
+            return _handle_daily_report_submission(payload)
+
+    if payload_type == "block_actions":
+        actions = payload.get("actions") or []
+        action_id = actions[0].get("action_id") if actions else ""
+        if action_id == "open_daily_report_modal":
+            return _handle_open_daily_report_modal(payload)
+
     target_action = next(
         (
             action
@@ -223,3 +239,148 @@ def slack_interactions(request):
         return HttpResponseForbidden("Staffが事務所で見つかりません")
 
     return _handle_save_assignments(payload, office, actor, target_date, target_action)
+def _slack_api_post(token, method, payload):
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        f"https://slack.com/api/{method}",
+        data=data,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json; charset=utf-8",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=15) as res:
+        body = json.loads(res.read().decode("utf-8"))
+    if not body.get("ok"):
+        raise RuntimeError(f"Slack API {method} failed: {body.get('error')}")
+    return body
+
+
+def _get_assigned_users_for_modal(office, target_date, slack_user_id):
+    user_model = get_user_model()
+    staff = user_model.objects.filter(
+        office=office,
+        slack_user_id=slack_user_id,
+        is_active=True,
+    ).first()
+
+    qs = UseUser.objects.filter(
+        assignments__date=target_date,
+        assignments__is_daily_reporter=True,
+        monthly_records__office=office,
+        monthly_records__date__year=target_date.year,
+        monthly_records__date__month=target_date.month,
+    )
+    if staff is not None:
+        staff_qs = qs.filter(assignments__employee=staff).distinct()
+        if staff_qs.exists():
+            return list(staff_qs)
+    return list(qs.distinct())
+def _handle_open_daily_report_modal(payload):
+    actions = payload.get("actions") or []
+    action = actions[0] if actions else {}
+    meta = json.loads(action.get("value") or "{}")
+
+    office = get_object_or_404(Office, pk=meta["office_id"])
+    channel_id = meta.get("channel_id") or office.channel
+    target_date = date.fromisoformat(meta["date"])
+    slack_user_id = (payload.get("user") or {}).get("id", "")
+
+    assigned_users = _get_assigned_users_for_modal(office, target_date, slack_user_id)
+    token = getattr(office, "_slack_bot_token", None)
+    if not token:
+        return JsonResponse({"ok": False, "error": "missing_bot_token"}, status=400)
+
+    if not assigned_users:
+        if channel_id:
+            _slack_api_post(
+                token,
+                "chat.postEphemeral",
+                {
+                    "channel": channel_id,
+                    "user": slack_user_id,
+                    "text": f"{target_date:%m月%d日} の日報担当利用者が登録されていないためモーダルを開けません。",
+                },
+            )
+        return HttpResponse("", status=200)
+
+    modal = build_daily_report_modal(office, channel_id, target_date, assigned_users)
+    _slack_api_post(
+        token,
+        "views.open",
+        {
+            "trigger_id": payload["trigger_id"],
+            "view": modal,
+        },
+    )
+    return HttpResponse("", status=200)
+
+def _handle_daily_report_submission(payload):
+    view = payload.get("view") or {}
+    meta = json.loads(view.get("private_metadata") or "{}")
+    values = (view.get("state") or {}).get("values") or {}
+
+    office = get_object_or_404(Office, pk=meta["office_id"])
+    channel_id = meta.get("channel_id") or office.channel
+    target_date = date.fromisoformat(meta["date"])
+    slack_user_id = (payload.get("user") or {}).get("id", "")
+
+    user_opt = (values.get("user_block") or {}).get("user_select", {}).get("selected_option") or {}
+    title = ((values.get("title_block") or {}).get("title_input", {}).get("value") or "").strip()
+    body = ((values.get("body_block") or {}).get("body_input", {}).get("value") or "").strip()
+    mood_opt = (values.get("mood_block") or {}).get("mood_select", {}).get("selected_option") or {}
+
+    errors = {}
+    if not user_opt.get("value"):
+        errors["user_block"] = "利用者を選択してください。"
+    if not title:
+        errors["title_block"] = "タイトルを入力してください。"
+    if not body:
+        errors["body_block"] = "ご様子・報告を入力してください。"
+    if errors:
+        return JsonResponse({"response_action": "errors", "errors": errors})
+
+    use_user = get_object_or_404(
+        UseUser.objects.filter(
+            pk=int(user_opt["value"]),
+            monthly_records__office=office,
+            monthly_records__date__year=target_date.year,
+            monthly_records__date__month=target_date.month,
+        ).distinct()
+    )
+
+    create_kwargs = {
+        "user": use_user,
+        "date": target_date,
+        "title": title[:80],
+        "body": body,
+        "is_public": False,
+    }
+    if mood_opt.get("value") and any(
+        f.name == "mood" for f in Entry._meta.get_fields()
+    ):
+        mood_field = Entry._meta.get_field("mood")
+        raw_val = mood_opt["value"]
+        # IntegerField / CharField 両対応
+        try:
+            create_kwargs["mood"] = int(raw_val) if mood_field.get_internal_type() in ("IntegerField", "SmallIntegerField", "PositiveSmallIntegerField") else raw_val
+        except ValueError:
+            create_kwargs["mood"] = raw_val
+
+    Entry.objects.create(**create_kwargs)
+
+    token = getattr(office, "_slack_bot_token", None)
+    if token and channel_id:
+        _slack_api_post(
+            token,
+            "chat.postMessage",
+            {
+                "channel": channel_id,
+                "text": (
+                    f"<@{slack_user_id}> さんの日報を受け付けました（非公開・確認待ち）。\n"
+                    f"利用者: {use_user.name} / タイトル: {title[:80]}"
+                ),
+            },
+        )
+
+    return JsonResponse({"response_action": "clear"})
