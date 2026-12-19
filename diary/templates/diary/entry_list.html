@@ -27,9 +27,19 @@
     {% if can_delete %}
       <form method="post" action="{% url 'diary:toggle_public' entry.pk %}" style="display:inline;">
         {% csrf_token %}
-        <button type="submit" class="btn btn-outline">
-          {% if entry.is_public %}非公開に戻す{% else %}公開する{% endif %}
-        </button>
+        <div class="form-check form-switch d-inline-flex align-items-center gap-2 mb-0">
+          <input
+            class="form-check-input mt-0"
+            type="checkbox"
+            role="switch"
+            id="publicSwitch-{{ entry.pk }}"
+            {% if entry.is_public %}checked{% endif %}
+            onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()"
+          >
+          <label class="form-check-label" for="publicSwitch-{{ entry.pk }}">
+            {% if entry.is_public %}公開中{% else %}非公開{% endif %}
+          </label>
+        </div>
       </form>
     {% endif %}
   </div>

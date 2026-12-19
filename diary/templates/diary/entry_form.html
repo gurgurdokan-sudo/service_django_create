@@ -5,12 +5,15 @@
 {% block content %}
 <div class="card">
   <h2 style="margin-bottom:20px;">{% if form.instance.pk %}日報を編集{% else %}新しい日報{% endif %}</h2>
-  <form method="post" enctype="multipart/form-data">
+  <form method="post" enctype="multipart/form-data" novalidate>
     {% csrf_token %}
     {{ form.as_p }}
     <div class="actions">
-      <button type="submit" class="btn">保存する</button>
-      <a class="btn btn-outline" href="{% if form.instance.pk %}{% url 'diary:detail' form.instance.pk %}{% else %}{% url 'diary:list' %}{% endif %}">キャンセル</a>
+      <button type="submit" class="btn btn-success">保存する</button>
+      <a class="btn btn-warning"
+         href="{% if form.instance.pk %}{% url 'diary:detail' form.instance.pk %}{% else %}{% url 'diary:list' %}{% endif %}">
+          キャンセル
+      </a>
     </div>
   </form>
 </div>
