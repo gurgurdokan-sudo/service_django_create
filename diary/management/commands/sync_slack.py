@@ -56,7 +56,22 @@ def normalize_name(name):
     name = re.sub(r'[\s　]+', '', name or '')
     return re.sub(r'(様|さん)$', '', name)
 
+class _BearerRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def __init__(self, token):
+        super().__init__()
+        self.token = token
 
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new_req is not None:
+            parsed = urllib.parse.urlparse(new_req.full_url)
+            if parsed.hostname and (
+                parsed.hostname == 'files.slack.com'
+                or parsed.hostname.endswith('.slack.com')
+                or parsed.hostname.endswith('.slack-edge.com')
+            ):
+                new_req.add_header('Authorization', f'Bearer {self.token}')
+        return new_req
 class SlackClient:
     """urllib だけで動く最小限のSlack APIクライアント"""
 
@@ -97,11 +112,30 @@ class SlackClient:
         raise RuntimeError('リトライに失敗しました')
 
     def download(self, url):
-        """url_private からファイルをダウンロードする"""
+        """url_private / url_private_download からファイルをダウンロードする"""
+        opener = urllib.request.build_opener(_BearerRedirectHandler(self.token))
         req = urllib.request.Request(
             url, headers={'Authorization': f'Bearer {self.token}'}
         )
-        return self._read_with_retry(req, timeout=60)
+        return self._read_with_retry_opener(opener, req, timeout=60)
+
+    @staticmethod
+    def _read_with_retry_opener(opener, req, timeout, attempts=3):
+        for attempt in range(1, attempts + 1):
+            try:
+                with opener.open(req, timeout=timeout) as res:
+                    body = res.read()
+                    if res.headers.get('Content-Encoding') == 'gzip':
+                        body = gzip.decompress(body)
+                    content_type = (res.headers.get('Content-Type') or '').lower()
+                    if 'text/html' in content_type and body.lstrip().startswith(b'<'):
+                        raise OSError('HTML応答が返されました（認証または権限不足の可能性）')
+                    return body
+            except (http.client.IncompleteRead, urllib.error.URLError, OSError):
+                if attempt == attempts:
+                    raise
+                time.sleep(2 * attempt)
+        raise RuntimeError('リトライに失敗しました')
 
 
 class Command(BaseCommand):

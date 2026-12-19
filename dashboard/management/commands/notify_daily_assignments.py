@@ -57,7 +57,7 @@ class Command(BaseCommand):
                     office,
                 )
                 resource = send_slack_message(office, channel_id, text, blocks=blocks)
-            except Exception:
+            except (TypeError, ValueError):
                 failed += 1
                 logger.exception(
                     "Slack通知の送信中に予期しない例外が発生しました: %s (ID: %s, channel: %s)",
