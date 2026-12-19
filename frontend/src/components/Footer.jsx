@@ -47,7 +47,6 @@ export function Footer({ onSelectSection }) {
 
         <div className="mt-8 pt-6 border-t border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-stone-500">
           <p>© {new Date().getFullYear()} 民の家（Taminoie）. All rights reserved.</p>
-          <p>公開専用ページ · 日報や利用者情報は掲載しておりません</p>
         </div>
       </div>
     </footer>

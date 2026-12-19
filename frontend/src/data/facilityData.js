@@ -158,8 +158,7 @@ export const OFFICE_INFO = {
   businessDays: '月〜土曜',
   businessHours: '9:00〜18:00（延長可）',
   holidays: '日曜定休（年末年始・夏期休暇・祝日等は休みあり）',
-  access: '',
-  mapUrl: '',
+  access: '「大泉学園駅」「朝霞駅」より西武バス「都民農園」下車 徒歩約7分',
   careManagerNote:
     '空き状況の確認やご見学・体験利用のご相談は、お電話にて随時承っております。受け入れ可能な曜日や送迎エリアについてもご相談ください。',
 };
@@ -181,7 +180,7 @@ export const RECRUIT_JOBS = [
     id: 'care-staff',
     isPublished: true,
     category: '介護スタッフ',
-    title: '介護スタッフ（正社員・パート）',
+    title: '介護スタッフ（パート）',
     employmentType: ' パート（正式条件は面談にて）',
     status: '募集中',
     hours: '勤務時間帯・日数は応相談',

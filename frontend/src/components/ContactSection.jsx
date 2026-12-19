@@ -87,7 +87,6 @@ export function ContactSection() {
                 個人情報保護への取り組み
               </h2>
               <p className="mt-1.5 text-sm text-stone-600 leading-relaxed">
-                この公開ページからは、お名前や体調記録・履歴書などの個人情報を送信・保存しない設計になっています。
                 詳しいご相談はお電話またはご見学時に安心してスタッフへお話しください。
               </p>
             </div>
