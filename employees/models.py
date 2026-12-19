@@ -30,6 +30,7 @@ class Staff(AbstractUser):
         blank=True,
         verbose_name='所属事務所',
     )
+    published_at = models.DateTimeField(null=True, blank=True, db_index=True)
     name_kana = models.CharField('フリガナ', max_length=100, blank=True, default='')
     tel = models.CharField('電話番号', max_length=20, blank=True, default='')
     can_delete = models.BooleanField(

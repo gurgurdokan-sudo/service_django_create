@@ -374,7 +374,7 @@ def _handle_daily_report_submission(payload):
             {
                 "channel": channel_id,
                 "text": (
-                    f"<@{slack_user_id}> さんの日報を受け付けました（非公開・確認待ち）。\n"
+                    f"<@{slack_user_id}> さんの日報を受け付けました。\n"
                     f"利用者: {use_user.name} / タイトル: {title[:80]}"
                 ),
             },

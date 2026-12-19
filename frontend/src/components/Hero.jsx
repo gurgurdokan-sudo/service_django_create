@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
-import { FACILITY_HIGHLIGHTS, HERO_PHOTO } from '../data/facilityData';
+import { FACILITY_HIGHLIGHTS, FACILITY_INFO, HERO_PHOTO } from '../data/facilityData';
 import { ImageWithFallback } from './ImageWithFallback';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 const PUBLIC_ENTRIES_URL = `${API_BASE}/diary/api/public_entries/`;
+const FIXED_HERO_IMAGE_SRC =
+  HERO_PHOTO?.src || '/assets/hero_taminoie_living_1796873289190-C0Zi4S-b.jpg';
 
 function formatDate(isoDate) {
   if (!isoDate) return '';
@@ -30,7 +32,7 @@ export function Hero({ onNavigate }) {
         }
       } catch (err) {
         if (err.name !== 'AbortError') {
-          // 取得失敗時はサンプル写真にフォールバック
+          // 取得失敗時は施設だよりオーバーレイを非表示にし、固定画像のみ表示
           setEntries([]);
         }
       }
@@ -40,7 +42,7 @@ export function Hero({ onNavigate }) {
     return () => controller.abort();
   }, []);
 
-  // 複数件ある場合は6秒ごとに自動スライド
+  // 6秒ごとに自動スライド
   useEffect(() => {
     if (entries.length <= 1) return;
     const timer = setInterval(() => {
@@ -59,6 +61,15 @@ export function Hero({ onNavigate }) {
   const handleNext = () => {
     setCurrentIndex((prev) => (prev + 1) % entries.length);
   };
+
+  const infoRows = [
+    { label: '所在地', value: FACILITY_INFO?.address },
+    { label: 'TEL / FAX', value: FACILITY_INFO?.telFax },
+    { label: '運営法人', value: FACILITY_INFO?.operator },
+    { label: '定員', value: FACILITY_INFO?.capacity },
+    { label: '営業時間', value: FACILITY_INFO?.hours },
+    { label: 'アクセス', value: FACILITY_INFO?.access },
+  ].filter((row) => Boolean(row.value));
 
   return (
     <section aria-labelledby="hero-heading" className="pt-8 sm:pt-12 pb-8">
@@ -105,18 +116,18 @@ export function Hero({ onNavigate }) {
           </div>
         </div>
 
-        {/* Right column: Public diary slider (fallback to HERO_PHOTO when 0 entries) */}
+        {/* Right column: Fixed Hero photo + optional public diary overlay */}
         <div className="lg:col-span-6 flex">
           <div className="relative w-full min-h-[260px] lg:min-h-full rounded-3xl overflow-hidden border-2 border-stone-200 bg-amber-50 shadow-[8px_8px_0_#fde68a]">
-            {hasEntries ? (
-              <>
-                <ImageWithFallback
-                  src={currentEntry.image_url || HERO_PHOTO.src}
-                  alt={currentEntry.title}
-                  fallbackTitle={currentEntry.title}
-                  className="w-full h-full object-cover aspect-16/9 lg:aspect-auto"
-                />
+            <ImageWithFallback
+              src={FIXED_HERO_IMAGE_SRC}
+              alt={HERO_PHOTO?.alt || '民の家 リビングスペース'}
+              fallbackTitle="民の家 リビングスペース"
+              className="w-full h-full object-cover aspect-16/9 lg:aspect-auto"
+            />
 
+            {hasEntries && currentEntry ? (
+              <>
                 {/* 記事オーバーレイ（日付・タイトル・本文） */}
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950/90 via-stone-950/60 to-transparent p-6 sm:p-7">
                   <p className="text-xs font-medium text-amber-200">
@@ -176,22 +187,14 @@ export function Hero({ onNavigate }) {
                 )}
               </>
             ) : (
-              <>
-                <ImageWithFallback
-                  src={HERO_PHOTO.src}
-                  alt={HERO_PHOTO.alt}
-                  fallbackTitle="民の家 リビングスペース"
-                  className="w-full h-full object-cover aspect-16/9 lg:aspect-auto"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950/75 via-stone-950/30 to-transparent p-6 sm:p-7">
-                  <p className="text-xs font-medium text-amber-200">
-                    {HERO_PHOTO.captionTitle}
-                  </p>
-                  <p className="mt-1 text-sm sm:text-base font-bold text-white">
-                    {HERO_PHOTO.captionSubtitle}
-                  </p>
-                </div>
-              </>
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950/75 via-stone-950/30 to-transparent p-6 sm:p-7">
+                <p className="text-xs font-medium text-amber-200">
+                  {HERO_PHOTO?.captionTitle || '民の家 リビングスペース'}
+                </p>
+                <p className="mt-1 text-sm sm:text-base font-bold text-white">
+                  {HERO_PHOTO?.captionSubtitle || '家庭的な雰囲気の中で安心して過ごせる空間'}
+                </p>
+              </div>
             )}
           </div>
         </div>
@@ -218,6 +221,30 @@ export function Hero({ onNavigate }) {
           </div>
         ))}
       </div>
+
+      {/* Facility Info */}
+      {infoRows.length > 0 && (
+        <div className="mt-6 bg-white rounded-3xl border border-stone-200 p-6 sm:p-8">
+          <h2 className="font-display text-lg font-bold text-stone-900">
+            施設概要
+          </h2>
+          <dl className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-sm">
+            {infoRows.map((row) => (
+              <div
+                key={row.label}
+                className="flex flex-col sm:flex-row sm:gap-4 py-2 border-b border-stone-100"
+              >
+                <dt className="w-28 shrink-0 font-bold text-stone-700">
+                  {row.label}
+                </dt>
+                <dd className="text-stone-600 whitespace-pre-line">
+                  {row.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
     </section>
   );
 }
