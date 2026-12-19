@@ -14,6 +14,7 @@ class Entry(models.Model):
     title = models.CharField(verbose_name='タイトル', max_length=200)
     body = models.TextField(verbose_name='本文')
     date = models.DateField(verbose_name='日付')
+    is_public = models.BooleanField(verbose_name="公開Flag", default=False)
     mood = models.CharField(
         verbose_name='気分', max_length=10, choices=Mood.choices, default=Mood.NORMAL
     )

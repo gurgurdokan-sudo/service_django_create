@@ -1,9 +1,26 @@
-"""Slack DMのメッセージを日報に取り込む管理コマンド
+"""Slackチャンネルの定型フォーマットメッセージを日報に取り込む管理コマンド
 
 使い方:
-python manage.py sync_slack --office-id 1 --staff-id 10
-python manage.py sync_slack --office-id 1 --staff-id 10 --days 30
-python manage.py sync_slack --office-id 1 --staff-id 10 --dry-run
+    python manage.py sync_slack
+    python manage.py sync_slack --days 2
+    python manage.py sync_slack --dry-run
+    python manage.py sync_slack --no-notify   # スキップ時のSlack通知を止める
+
+前提:
+    - Office.slack_channel_id に取り込み元チャンネルIDが入っていること
+      （未設定の事業所はスキップする。JSONへのフォールバックはしない）
+    - Office._slack_bot_token にBotトークンが入っていること
+    - スタッフの slack_user_id が登録されていること
+
+投稿フォーマット:
+    利用者: ○○○○
+    ご様子: （任意）
+    報告: ...
+
+注意:
+    self.stderr.write はターミナル／cronログに出るだけでSlackには届かない。
+    そのためスキップ・失敗は warnings に集め、最後にまとめて
+    同じチャンネルへ chat.postMessage で通知する（dry-run時は通知しない）。
 """
 import gzip
 import http.client
@@ -14,9 +31,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
@@ -24,10 +39,22 @@ from django.core.management.base import BaseCommand, CommandError
 from dashboard.models import Office, UseUser
 from diary.models import Entry
 
-CONFIG_PATH = Path(settings.BASE_DIR) / 'slack_config.json'
 JST = timezone(timedelta(hours=9))
 API_BASE = 'https://slack.com/api/'
 TITLE_MAX = 80
+
+FORMAT_PATTERN = re.compile(
+    r'利用者\s*[:：]\s*(?P<user>[^\n]+)\s*\n'
+    r'(?:ご様子\s*[:：]\s*(?P<impression>.*?)\s*\n)?'
+    r'報告\s*[:：]\s*(?P<report>.+)',
+    re.DOTALL,
+)
+
+
+def normalize_name(name):
+    """氏名比較用の正規化（空白除去・敬称除去）"""
+    name = re.sub(r'[\s　]+', '', name or '')
+    return re.sub(r'(様|さん)$', '', name)
 
 
 class SlackClient:
@@ -43,7 +70,7 @@ class SlackClient:
             data=data,
             headers={
                 'Authorization': f'Bearer {self.token}',
-                # 大きい応答が途中で切られる環境があるため圧縮して受け取る
+                # 大きい応答が途中で切れる環境があるため圧縮して受け取る
                 'Accept-Encoding': 'gzip',
             },
         )
@@ -77,129 +104,235 @@ class SlackClient:
 
 
 class Command(BaseCommand):
-    help = 'Slack DMのメッセージを日報に取り込む'
+    help = '全事務所のSlackチャンネルから定型フォーマットのメッセージを日報に取り込む'
 
     def add_arguments(self, parser):
-        parser.add_argument('--days', type=int, default=7,
-                            help='何日前まで遡って取得するか（デフォルト: 7）')
-        parser.add_argument('--dry-run', action='store_true',
-                            help='取り込まずに対象メッセージを表示するだけ')
-        parser.add_argument("--office-id", type=int, required=True)
-        parser.add_argument("--staff-id", type=int, required=True)
+        parser.add_argument(
+            '--days',
+            type=int,
+            default=1,
+            help='何日前まで遡って取得するか（デフォルト: 1＝当日運用向け）',
+        )
+        parser.add_argument(
+            '--dry-run',
+            action='store_true',
+            help='取り込まずに対象メッセージを表示するだけ（Slack通知もしない）',
+        )
+        parser.add_argument(
+            '--no-notify',
+            action='store_true',
+            help='スキップ・失敗があってもSlackへ通知しない',
+        )
 
     def handle(self, *args, **options):
-        office = Office.objects.filter(pk=options["office_id"]).first()
-        if not office:
-            raise CommandError("指定した事業所が見つかりません。")
-
         Staff = get_user_model()
-        staff = Staff.objects.filter(
-            pk=options["staff_id"],
-            office=office,
-            is_active=True,
-            is_staff=False,
-            is_superuser=False,
-        ).first()
-        if not staff:
-            raise CommandError("指定した事業所のスタッフが見つかりません。")
-        if not staff.slack_user_id:
-            raise CommandError("スタッフにSlackユーザーIDが設定されていません。")
+        offices = Office.objects.all().order_by('id')
 
-        token = office._slack_bot_token
-        if not token:
-            raise CommandError("事業所にSlack Botトークンが設定されていません。")
+        if not offices.exists():
+            self.stdout.write('対象の事業所がありません。')
+            return
 
-        client = SlackClient(token)
-        channel_id = self.open_dm(client, staff.slack_user_id)
-        messages = self.fetch_messages(client, channel_id, options["days"])
-        targets = [
-            m for m in messages
-            if m.get('user') == staff.slack_user_id
-            and m.get('type') == 'message'
-            and not m.get('subtype')
-            and (m.get('text', '').strip() or m.get('files'))
-            # APIトークン等の機密文字列を含むメッセージは日報にしない
-            and not re.search(r'xox[a-z]-[0-9A-Za-z-]+', m.get('text', ''))
-        ]
+        total_created = total_skipped = 0
 
-        created = skipped = 0
-        for msg in sorted(targets, key=lambda m: m['ts']):
-            if Entry.objects.filter(slack_ts=msg['ts']).exists():
-                skipped += 1
+        for office in offices:
+            warnings = []
+
+            token = getattr(office, '_slack_bot_token', None)
+            if not token:
+                self.warn(warnings, f'[事業所ID={office.pk}] Slack Botトークンが未設定です。')
                 continue
 
-            posted_at = datetime.fromtimestamp(float(msg['ts']), tz=JST)
-            report_users = list(
-                UseUser.objects.filter(
-                    assignments__employee=staff,
-                    assignments__date=posted_at.date(),
-                    assignments__is_daily_reporter=True,
-                    monthly_records__office=office,
-                    monthly_records__date__year=posted_at.year,
-                    monthly_records__date__month=posted_at.month,
-                ).distinct()[:2]
-            )
+            channel_id = self.get_channel_id(office)
+            if not channel_id:
+                self.warn(warnings, f'[事業所ID={office.pk}] チャンネルIDが未設定です。')
+                continue
 
-            if len(report_users) != 1:
-                self.stderr.write(
-                    f'スキップ: {posted_at:%Y-%m-%d} の日報担当利用者を'
-                    f'一意に特定できません（{len(report_users)}件）'
+            client = SlackClient(token)
+
+            # is_staff / is_superuser の絞り込みはしない（事務所管理者の提出に対応）
+            staff_by_slack_id = {
+                s.slack_user_id: s
+                for s in Staff.objects.filter(
+                    office=office, is_active=True,
+                ).exclude(slack_user_id__isnull=True).exclude(slack_user_id='')
+            }
+            if not staff_by_slack_id:
+                self.warn(
+                    warnings,
+                    f'[事業所ID={office.pk}] SlackユーザーIDが登録された'
+                    '有効なスタッフがいません。',
                 )
-                skipped += 1
+                self.notify(client, channel_id, warnings, options)
                 continue
 
-            report_user = report_users[0]
-            text = msg.get('text', '').replace('`', '').strip()
-            first_line = text.splitlines()[0] if text else '（画像のみ）'
-            title = (first_line[:TITLE_MAX - 1] + '…') if len(first_line) > TITLE_MAX else first_line
+            try:
+                messages = self.fetch_messages(client, channel_id, options['days'])
+            except CommandError as e:
+                self.warn(warnings, f'[事業所ID={office.pk}] {e}')
+                self.notify(client, channel_id, warnings, options)
+                continue
 
-            if options['dry_run']:
-                self.stdout.write(f'[dry-run] {posted_at:%Y-%m-%d %H:%M} {title}')
+            targets = [
+                m for m in messages
+                if m.get('user') in staff_by_slack_id
+                and m.get('type') == 'message'
+                and not m.get('subtype')
+                and m.get('text', '').strip()
+                # APIトークン等の機密文字列を含むメッセージは日報にしない
+                and not re.search(r'xox[a-z]-[0-9A-Za-z-]+', m.get('text', ''))
+            ]
+
+            created = skipped = 0
+            for msg in sorted(targets, key=lambda m: m['ts']):
+                if Entry.objects.filter(slack_ts=msg['ts']).exists():
+                    skipped += 1
+                    continue
+
+                raw_text = msg.get('text', '').replace('`', '').strip()
+                parsed = self.parse_report(raw_text)
+                if not parsed:
+                    # フォーマット外の投稿は取り込まない（通常の会話も混ざるため通知もしない）
+                    skipped += 1
+                    continue
+
+                staff = staff_by_slack_id[msg['user']]
+                posted_at = datetime.fromtimestamp(float(msg['ts']), tz=JST)
+
+                report_users = list(
+                    UseUser.objects.filter(
+                        assignments__employee=staff,
+                        assignments__date=posted_at.date(),
+                        assignments__is_daily_reporter=True,
+                        monthly_records__office=office,
+                        monthly_records__date__year=posted_at.year,
+                        monthly_records__date__month=posted_at.month,
+                    ).distinct()[:2]
+                )
+
+                if len(report_users) != 1:
+                    self.warn(
+                        warnings,
+                        f'{posted_at:%Y-%m-%d} <@{msg["user"]}> の日報担当利用者を'
+                        f'一意に特定できません（{len(report_users)}件）。'
+                        '割り当てを確認してください。',
+                    )
+                    skipped += 1
+                    continue
+
+                report_user = report_users[0]
+
+                # フォーマットに書かれた利用者名と割り当て先が一致するか検証する。
+                # 一致しないまま取り込むと、別人の日報として保存されてしまう。
+                if normalize_name(parsed['user']) != normalize_name(report_user.name):
+                    self.warn(
+                        warnings,
+                        f'{posted_at:%Y-%m-%d} <@{msg["user"]}> の投稿は、'
+                        '記載された利用者名が割り当てと一致しないため'
+                        '取り込みませんでした。氏名の書き間違いがないか確認してください。',
+                    )
+                    skipped += 1
+                    continue
+
+                body_parts = [f'利用者: {parsed["user"]}']
+                if parsed['impression']:
+                    body_parts.append(f'ご様子: {parsed["impression"]}')
+                body_parts.append(f'報告: {parsed["report"]}')
+                body = '\n'.join(body_parts)
+
+                first_line = parsed['report'].splitlines()[0].strip() or parsed['user']
+                title = (
+                    (first_line[:TITLE_MAX - 1] + '…')
+                    if len(first_line) > TITLE_MAX
+                    else first_line
+                )
+
+                if options['dry_run']:
+                    self.stdout.write(
+                        f'[dry-run] [事業所ID={office.pk}] '
+                        f'{posted_at:%Y-%m-%d %H:%M} {staff} -> {report_user}: {title}'
+                    )
+                    created += 1
+                    continue
+
+                entry = Entry.objects.create(
+                    user=report_user,
+                    date=posted_at.date(),
+                    title=title,
+                    body=body,
+                    slack_ts=msg['ts'],
+                )
+                image_warning = self.attach_image(client, entry, msg)
+                if image_warning:
+                    # Entry自体は保存済みで slack_ts により再取り込みもされないため、
+                    # 画像だけ後から手当てが必要なことを知らせる
+                    self.warn(
+                        warnings,
+                        f'{posted_at:%Y-%m-%d} <@{msg["user"]}> の日報は取り込みましたが、'
+                        f'画像の取得に失敗しました（{image_warning}）。'
+                        '画像は手動で添付してください。',
+                    )
+                self.stdout.write(
+                    f'取り込み [事業所ID={office.pk}]: '
+                    f'{posted_at:%Y-%m-%d %H:%M} {staff} -> {report_user}: {title}'
+                )
                 created += 1
-                continue
 
-            entry = Entry.objects.create(
-                user=report_user,
-                date=posted_at.date(),
-                title=title,
-                body=text or '（Slackから画像を取り込み）',
-                slack_ts=msg['ts'],
-            )
-            self.attach_image(client, entry, msg)
-            self.stdout.write(f'取り込み: {posted_at:%Y-%m-%d %H:%M} {title}')
-            created += 1
+            total_created += created
+            total_skipped += skipped
+            self.notify(client, channel_id, warnings, options)
 
         prefix = '[dry-run] ' if options['dry_run'] else ''
-        self.stdout.write(self.style.SUCCESS(
-            f'{prefix}完了: 新規 {created} 件 / 取り込み済みスキップ {skipped} 件'
-        ))
-
-    def load_config(self):
-        if not CONFIG_PATH.exists():
-            raise CommandError(
-                f'設定ファイルがありません: {CONFIG_PATH}\n'
-                '{"token": "xoxp-...", "user_id": "U...", "channel_id": ""} '
-                'の形式で作成してください。'
+        self.stdout.write(
+            self.style.SUCCESS(
+                f'{prefix}完了: 新規 {total_created} 件 / スキップ {total_skipped} 件'
             )
-        config = json.loads(CONFIG_PATH.read_text(encoding='utf-8'))
-        for key in ('token', 'user_id'):
-            if not config.get(key):
-                raise CommandError(f'slack_config.json に {key} を設定してください。')
-        return config
+        )
 
-    def open_dm(self, client, user_id):
-        """user_id とのDMチャンネルを開いてIDを返す"""
-        print(client, user_id)
-        res = client.call('conversations.open', users=user_id)
-        return res['channel']['id']
+    def warn(self, warnings, message):
+        """ログ（stderr）に出しつつ、Slack通知用にも集める"""
+        self.stderr.write(message)
+        warnings.append(message)
+
+    def notify(self, client, channel_id, warnings, options):
+        """スキップ・失敗をまとめてSlackチャンネルへ通知する"""
+        if not warnings or options['dry_run'] or options['no_notify']:
+            return
+        text = (
+            ':warning: 日報の自動取り込みで確認が必要なものがあります。\n'
+            + '\n'.join(f'・{w}' for w in warnings)
+        )
+        try:
+            client.call('chat.postMessage', channel=channel_id, text=text)
+        except CommandError as e:
+            # 通知自体の失敗で取り込み結果を失わないよう、ログにだけ残す
+            self.stderr.write(f'Slackへの警告通知に失敗しました: {e}')
+
+    def get_channel_id(self, office):
+        """事業所モデルのチャンネルIDを返す。未設定なら None（JSONには落とさない）"""
+        return getattr(office, 'slack_channel_id', None) or None
+
+    def parse_report(self, text):
+        """定型フォーマット（利用者・ご様子・報告）をパースする。一致しない場合は None"""
+        match = FORMAT_PATTERN.search(text)
+        if not match:
+            return None
+        return {
+            'user': match.group('user').strip(),
+            'impression': (match.group('impression') or '').strip(),
+            'report': match.group('report').strip(),
+        }
 
     def fetch_messages(self, client, channel_id, days):
         oldest = (datetime.now(tz=JST) - timedelta(days=days)).timestamp()
         messages = []
         cursor = None
         while True:
-            # 1ページの件数を絞って応答サイズを抑える（大きい応答は途中で切れる環境がある）
-            params = {'channel': channel_id, 'oldest': f'{oldest:.6f}', 'limit': 15}
+            params = {
+                'channel': channel_id,
+                'oldest': f'{oldest:.6f}',
+                # 大きい応答は途中で切れる環境があるため1ページを絞り、cursorで辿る
+                'limit': 15,
+            }
             if cursor:
                 params['cursor'] = cursor
             res = client.call('conversations.history', **params)
@@ -210,17 +343,18 @@ class Command(BaseCommand):
         return messages
 
     def attach_image(self, client, entry, msg):
-        """メッセージ添付の最初の画像をEntryに保存する（失敗しても同期は続行）"""
+        """メッセージ添付の最初の画像をEntryに保存する。失敗したら理由を返す"""
         for f in msg.get('files', []):
             if not f.get('mimetype', '').startswith('image/'):
                 continue
             url = f.get('url_private_download') or f.get('url_private')
             if not url:
-                continue
+                return '画像URLが取得できませんでした'
             try:
                 data = client.download(url)
                 name = f.get('name') or f'slack_{msg["ts"]}.png'
                 entry.image.save(name, ContentFile(data), save=True)
             except (urllib.error.URLError, OSError) as e:
-                self.stderr.write(f'画像の取得に失敗（スキップ）: {e}')
+                return str(e)
             break
+        return None
