@@ -44,3 +44,8 @@ frontend/dist/
 # static/frontend/assets/
 
 settings.jsonhome-build-check-fix/
+
+dashboard/views/home.py.bak
+.gitignore
+frontend/src/data/facilityData.js.bak
+frontend/vite.config.js.bak

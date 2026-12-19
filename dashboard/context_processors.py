@@ -1,8 +1,6 @@
 from django.conf import settings
 from logging import getLogger
 
-from dashboard.models import Office
-
 logger = getLogger(__name__)
 
 from employees.permissions import has_delete_permission

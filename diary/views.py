@@ -18,11 +18,10 @@ from .models import Entry
 
 class OfficeEntryMixin(LoginRequiredMixin):
     # 利用者・日報月・所属事業所が一致する日報だけを取得する。
-    # 月間提供表を日報の所属判定に使う暫定案。
-    def get_queryset(self):
-        qs = super().get_queryset()
-        office_id = getattr(self.request.user, 'office_id', None)
-        if not self.request.user.is_active or not office_id:
+    @classmethod
+    def filter_by_office(cls, qs, user):
+        office_id = getattr(user, 'office_id', None)
+        if not getattr(user, 'is_active', False) or not office_id:
             return qs.none()
         qs = qs.annotate(
             entry_month=TruncMonth('date', output_field=DateField())
@@ -34,13 +33,18 @@ class OfficeEntryMixin(LoginRequiredMixin):
         )
         return qs.filter(Exists(matching_month))
 
+    def get_queryset(self):
+        qs = super().get_queryset()
+        return self.filter_by_office(qs, self.request.user)
 
 class OfficeFormMixin:
     # フォームでも、利用者・日付と事業所の対応を検証する。
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
-        kwargs['office_id'] = (getattr(self.request.user, 'office_id', None)
-                               if self.request.user.is_active else None)
+        kwargs['office_id'] = (
+            getattr(self.request.user, 'office_id', None)
+            if self.request.user.is_active else None
+        )
         return kwargs
 
 
@@ -60,7 +64,7 @@ class EntryListView(OfficeEntryMixin, generic.ListView):
         context['keyword'] = self.request.GET.get('q', '')
         return context
 
-class EntryTogglePublicView(OfficeEntryMixin, generic.View):
+class EntryTogglePublicView(LoginRequiredMixin, generic.View):
     http_method_names = ['post']
 
     def dispatch(self, request, *args, **kwargs):
@@ -70,7 +74,24 @@ class EntryTogglePublicView(OfficeEntryMixin, generic.View):
         return super().dispatch(request, *args, **kwargs)
 
     def post(self, request, pk, *args, **kwargs):
-        entry = get_object_or_404(self.get_queryset(), pk=pk)
+        office_id = getattr(request.user, 'office_id', None)
+        if not request.user.is_active or not office_id:
+            qs = Entry.objects.none()
+        else:
+            qs = Entry.objects.annotate(
+                entry_month=TruncMonth('date', output_field=DateField())
+            ).filter(
+                Exists(
+                    ServiceMonthlyRecord.objects.filter(
+                        user_id=OuterRef('user_id'),
+                        office_id=office_id,
+                        date=OuterRef('entry_month'),
+                    )
+                )
+            )
+
+        entry:Entry
+        entry = get_object_or_404(qs, pk=pk)
         entry.is_public = not entry.is_public
         entry.save(update_fields=['is_public', 'updated_at'])
 
@@ -87,6 +108,7 @@ class EntryTogglePublicView(OfficeEntryMixin, generic.View):
         ):
             return redirect(next_url)
         return redirect('diary:list')
+
 
 class EntryDetailView(OfficeEntryMixin, generic.DetailView):
     model = Entry
