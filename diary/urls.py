@@ -1,6 +1,7 @@
 from django.urls import path
 
-from . import views
+from diary import views
+from diary import api
 
 app_name = 'diary'
 
@@ -11,4 +12,8 @@ urlpatterns = [
     path('entry/<int:pk>/', views.EntryDetailView.as_view(), name='detail'),
     path('entry/<int:pk>/edit/', views.EntryUpdateView.as_view(), name='update'),
     path('entry/<int:pk>/delete/', views.EntryDeleteView.as_view(), name='delete'),
+
+    #API
+    path('api/public_entries/', api.public_entries, name='public_entries'),
+    path('public/<int:pk>/image/', api.public_entry_image, name='public_image'),
 ]

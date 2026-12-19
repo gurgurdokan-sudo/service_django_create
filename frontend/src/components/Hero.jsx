@@ -1,8 +1,65 @@
-import { ArrowRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { FACILITY_HIGHLIGHTS, HERO_PHOTO } from '../data/facilityData';
 import { ImageWithFallback } from './ImageWithFallback';
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
+const PUBLIC_ENTRIES_URL = `${API_BASE}/diary/api/public_entries/`;
+
+function formatDate(isoDate) {
+  if (!isoDate) return '';
+  const [y, m, d] = isoDate.split('-');
+  return `${y}年${Number(m)}月${Number(d)}日`;
+}
+
 export function Hero({ onNavigate }) {
+  const [entries, setEntries] = useState([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchPublicEntries() {
+      try {
+        const res = await fetch(PUBLIC_ENTRIES_URL, { signal: controller.signal });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          setEntries(data);
+          setCurrentIndex(0);
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          // 取得失敗時はサンプル写真にフォールバック
+          setEntries([]);
+        }
+      }
+    }
+
+    fetchPublicEntries();
+    return () => controller.abort();
+  }, []);
+
+  // 複数件ある場合は6秒ごとに自動スライド
+  useEffect(() => {
+    if (entries.length <= 1) return;
+    const timer = setInterval(() => {
+      setCurrentIndex((prev) => (prev + 1) % entries.length);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [entries.length]);
+
+  const hasEntries = entries.length > 0;
+  const currentEntry = hasEntries ? entries[currentIndex] : null;
+
+  const handlePrev = () => {
+    setCurrentIndex((prev) => (prev - 1 + entries.length) % entries.length);
+  };
+
+  const handleNext = () => {
+    setCurrentIndex((prev) => (prev + 1) % entries.length);
+  };
+
   return (
     <section aria-labelledby="hero-heading" className="pt-8 sm:pt-12 pb-8">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
@@ -49,23 +106,94 @@ export function Hero({ onNavigate }) {
           </div>
         </div>
 
-        {/* Right column: Dominant 16:9 focal image */}
+        {/* Right column: Public diary slider (fallback to HERO_PHOTO when 0 entries) */}
         <div className="lg:col-span-6 flex">
           <div className="relative w-full min-h-[260px] lg:min-h-full rounded-3xl overflow-hidden border-2 border-stone-200 bg-amber-50 shadow-[8px_8px_0_#fde68a]">
-            <ImageWithFallback
-              src={HERO_PHOTO.src}
-              alt={HERO_PHOTO.alt}
-              fallbackTitle="民の家 リビングスペース"
-              className="w-full h-full object-cover aspect-16/9 lg:aspect-auto"
-            />
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950/75 via-stone-950/30 to-transparent p-6 sm:p-7">
-              <p className="text-xs font-medium text-amber-200">
-                公開用写真 · {HERO_PHOTO.captionTitle}
-              </p>
-              <p className="mt-1 text-sm sm:text-base font-bold text-white">
-                {HERO_PHOTO.captionSubtitle}
-              </p>
-            </div>
+            {hasEntries ? (
+              <>
+                <ImageWithFallback
+                  src={currentEntry.image_url || HERO_PHOTO.src}
+                  alt={currentEntry.title}
+                  fallbackTitle={currentEntry.title}
+                  className="w-full h-full object-cover aspect-16/9 lg:aspect-auto"
+                />
+
+                {/* 記事オーバーレイ（日付・タイトル・本文） */}
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950/90 via-stone-950/60 to-transparent p-6 sm:p-7">
+                  <p className="text-xs font-medium text-amber-200">
+                    施設だより · {formatDate(currentEntry.date)}
+                  </p>
+                  <h2 className="mt-1 text-base sm:text-lg font-display font-bold text-white line-clamp-1">
+                    {currentEntry.title}
+                  </h2>
+                  {currentEntry.body && (
+                    <p className="mt-1.5 text-xs sm:text-sm text-stone-200 leading-relaxed line-clamp-3 whitespace-pre-wrap">
+                      {currentEntry.body}
+                    </p>
+                  )}
+
+                  {/* ドットインジケーター（2件以上） */}
+                  {entries.length > 1 && (
+                    <div className="mt-3 flex items-center gap-1.5" role="tablist" aria-label="公開日報スライド">
+                      {entries.map((entry, idx) => (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={idx === currentIndex}
+                          aria-label={`${idx + 1}件目の記事を表示`}
+                          onClick={() => setCurrentIndex(idx)}
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                            idx === currentIndex
+                              ? 'w-6 bg-amber-400'
+                              : 'w-2 bg-white/50 hover:bg-white/80'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 前へ・次へボタン（2件以上） */}
+                {entries.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handlePrev}
+                      aria-label="前の記事へ"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-stone-950/50 hover:bg-stone-950/75 text-white flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      aria-label="次の記事へ"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-stone-950/50 hover:bg-stone-950/75 text-white flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <ChevronRight className="w-5 h-5" aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <ImageWithFallback
+                  src={HERO_PHOTO.src}
+                  alt={HERO_PHOTO.alt}
+                  fallbackTitle="民の家 リビングスペース"
+                  className="w-full h-full object-cover aspect-16/9 lg:aspect-auto"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-stone-950/75 via-stone-950/30 to-transparent p-6 sm:p-7">
+                  <p className="text-xs font-medium text-amber-200">
+                    公開用写真 · {HERO_PHOTO.captionTitle}
+                  </p>
+                  <p className="mt-1 text-sm sm:text-base font-bold text-white">
+                    {HERO_PHOTO.captionSubtitle}
+                  </p>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

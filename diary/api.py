@@ -1,0 +1,57 @@
+import mimetypes
+import re
+
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404
+from django.urls import reverse
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+
+from diary.models import Entry
+
+# 本文中の「利用者: ○○」行を除去するパターン（全角・半角コロン対応）
+USER_LINE_PATTERN = re.compile(r'^\s*利用者\s*[:：].*?(?:\r?\n|$)', re.MULTILINE)
+
+
+def _strip_user_line(body: str) -> str:
+    if not body:
+        return ''
+    return USER_LINE_PATTERN.sub('', body).strip()
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def public_entries(request):
+    entries = Entry.objects.filter(is_public=True).order_by('-date', '-id')
+    data = []
+    for entry in entries:
+        image_url = None
+        if entry.image:
+            image_url = request.build_absolute_uri(
+                reverse('diary:public_image', kwargs={'pk': entry.pk})
+            )
+        data.append({
+            'id': entry.pk,
+            'date': entry.date.isoformat(),
+            'title': entry.title,
+            'body': _strip_user_line(entry.body),
+            'image_url': image_url,
+            'updated_at': entry.updated_at.isoformat(),
+        })
+    return Response(data)
+
+
+def public_entry_image(request, pk):
+    """公開フラグがONの日報の画像のみ返す（非公開・画像なしは404）"""
+    entry = get_object_or_404(Entry, pk=pk, is_public=True)
+    if not entry.image:
+        raise Http404('画像がありません。')
+
+    try:
+        file_handle = entry.image.open('rb')
+    except FileNotFoundError:
+        raise Http404('画像ファイルが見つかりません。')
+
+    content_type, _ = mimetypes.guess_type(entry.image.name)
+    return FileResponse(file_handle, content_type=content_type or 'application/octet-stream')

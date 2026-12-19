@@ -24,6 +24,14 @@
         <img src="{% url 'diary:image' entry.pk %}" alt="{{ entry.title }}の画像">
       </a>
     {% endif %}
+    {% if user.has_delete_permission %}
+      <form method="post" action="{% url 'diary:toggle_public' entry.pk %}" style="display:inline;">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline">
+          {% if entry.is_public %}非公開に戻す{% else %}公開する{% endif %}
+        </button>
+      </form>
+    {% endif %}
   </div>
 {% empty %}
   <div class="empty">

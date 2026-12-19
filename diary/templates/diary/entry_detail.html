@@ -5,7 +5,14 @@
 {% block content %}
 <div class="card">
     {% include "dashboard/components/messages.html" %}
-  <p class="meta">{{ entry.date|date:"Y年n月j日（D）" }}　{{ entry.get_mood_display }}</p>
+  <p class="meta">
+    {{ entry.date|date:"Y年n月j日（D）" }} {{ entry.get_mood_display }}
+    {% if entry.is_public %}
+      <span style="margin-left:8px; color:#2b7a0b; font-weight:bold;">[公開]</span>
+    {% else %}
+      <span style="margin-left:8px; color:#666;">[非公開]</span>
+    {% endif %}
+  </p>
   <h2 style="margin:8px 0 16px;">{{ entry.title }}</h2>
   {% if entry.image %}
       {# 変更: 直接のメディアURLではなく権限確認付きURLを使う #}
@@ -19,6 +26,15 @@
 
 <div class="actions">
   <a class="btn" href="{% url 'diary:update' entry.pk %}">編集</a>
+  {% if user.has_delete_permission %}
+    <form method="post" action="{% url 'diary:toggle_public' entry.pk %}" style="display:inline;">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{% url 'diary:detail' entry.pk %}">
+      <button type="submit" class="btn btn-outline">
+        {% if entry.is_public %}非公開に戻す{% else %}公開する{% endif %}
+      </button>
+    </form>
+  {% endif %}
   <a class="btn btn-danger" href="{% url 'diary:delete' entry.pk %}">削除</a>
   <a class="btn btn-outline" href="{% url 'diary:list' %}">一覧に戻る</a>
 </div>
