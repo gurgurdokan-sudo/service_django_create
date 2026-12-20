@@ -349,3 +349,8 @@ def collect_addon_entries_for_day(record, plans, day_key):
                 collected[addon.pk] = addon
 
     return collected
+
+
+def get_daily_check_summary(office, target_date, user):
+    """後方互換用：当日確認対象のラベル一覧を返す。"""
+    return [item["label"] for item in get_daily_check_items(office, target_date, user)]

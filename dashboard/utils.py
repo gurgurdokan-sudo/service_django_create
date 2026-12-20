@@ -8,7 +8,7 @@ from django.http import JsonResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from dashboard.models import ServicePlan, UseUser, Office
-from dashboard.management.commands.notify_daily_report import (
+from dashboard.services.daily_report_modal import (
     get_daily_check_summary,
 )
 from dashboard.services.daily_report_modal import (
