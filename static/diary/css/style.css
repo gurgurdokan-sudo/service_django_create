@@ -1,147 +1,183 @@
 
-    :root {
-      --primary: #5b7c99;
-      --primary-dark: #46617a;
-      --bg: #f7f5f0;
-      --card: #ffffff;
-      --text: #3a3a3a;
-      --muted: #8a8a8a;
-      --border: #e3ded4;
-      --danger: #c0564f;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.7;
-    }
-    header {
-      background: var(--primary);
-      color: #fff;
-      padding: 16px 0;
-    }
-    .container { max-width: 760px; margin: 0 auto; padding: 0 20px; }
-    header .container { display: flex; justify-content: space-between; align-items: center; }
-    header a { color: #fff; text-decoration: none; }
-    header h1 { font-size: 1.3rem; }
-    main { padding: 32px 0 64px; }
-    .btn {
-      display: inline-block;
-      padding: 8px 20px;
-      border: none;
-      border-radius: 6px;
-      background: var(--primary);
-      color: #fff;
-      font-size: 0.95rem;
-      text-decoration: none;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-    .btn:hover { background: var(--primary-dark); }
-    .btn-outline {
-      background: transparent;
-      border: 1px solid var(--primary);
-      color: var(--primary);
-    }
-    .btn-outline:hover { background: var(--primary); color: #fff; }
-    .btn-danger { background: var(--danger); }
-    .btn-danger:hover { background: #a34540; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 24px;
-      margin-bottom: 16px;
-    }
-    .messages { list-style: none; margin-bottom: 20px; }
-    .messages li {
-      background: #e8f0e8;
-      border: 1px solid #bcd4bc;
-      border-radius: 6px;
-      padding: 10px 16px;
-      margin-bottom: 8px;
-      color: #3c6b3c;
-    }
-    .meta { color: var(--muted); font-size: 0.85rem; }
-    form p { margin-bottom: 16px; }
-    form label { display: block; font-weight: 600; margin-bottom: 4px; }
-    input[type="text"], input[type="date"], select, textarea {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 1rem;
-      font-family: inherit;
-      background: #fff;
-    }
-    input:focus, select:focus, textarea:focus {
-      outline: 2px solid var(--primary);
-      border-color: transparent;
-    }
-    .errorlist { list-style: none; color: var(--danger); font-size: 0.85rem; }
-    .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 24px; flex-wrap: wrap; }
-    .toolbar form { display: flex; gap: 8px; flex: 1; min-width: 200px; }
-    .toolbar input[type="text"] { flex: 1; }
-    .pagination { display: flex; gap: 8px; justify-content: center; margin-top: 24px; }
-    .pagination a, .pagination span {
-      padding: 6px 12px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      text-decoration: none;
-      color: var(--primary);
-      background: #fff;
-    }
-    .pagination .current { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .actions { display: flex; gap: 12px; margin-top: 24px; }
-    .empty { text-align: center; color: var(--muted); padding: 48px 0; }
-    .card-with-thumb { display: flex; gap: 16px; align-items: flex-start; }
-    .card-with-thumb .card-text { flex: 1; min-width: 0; }
-    .card-thumb img {
-      width: 120px;
-      height: 120px;
-      object-fit: cover;
-      border-radius: 8px;
-      display: block;
-    }
-    @media (max-width: 480px) {
-      .card-with-thumb { flex-direction: column; }
-      .card-thumb img { width: 100%; height: 160px; }
-    }
-    /* サイドバーの基本設定 */
-    #sidebar {
-        position: fixed;
-        top: 0;
-        left: 0;
-        z-index: 1000;
-        width: 1px; 
-        height: 100vh;
-        transition: width 0.3s ease; /* アニメーション速度 */
-        overflow-x: hidden;
-        white-space: nowrap;
+:root {
+    --primary: #5b7c99;
+    --primary-dark: #46617a;
+    --bg: #f7f5f0;
+    --card: #ffffff;
+    --text: #3a3a3a;
+    --muted: #8a8a8a;
+    --border: #e3ded4;
+    --danger: #c0564f;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: "Hiragino Sans", "Yu Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+}
+
+header {
+    background: var(--primary);
+    color: #fff;
+    padding: 16px 0;
+}
+
+.container {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0 20px;
+}
+
+.form-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 28px 32px;
+    box-shadow: 0 2px 14px rgba(58, 52, 42, 0.04);
+}
+
+.form-heading {
+    margin: 0 0 22px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 1.38rem;
+    color: #2b2a27;
+    font-family: "Shippori Mincho", "Yu Mincho", serif;
+    font-weight: 600;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #46433e;
+    margin-bottom: 6px;
+}
+
+.form-row-2col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.form-card input[type="text"],
+.form-card input[type="date"],
+.form-card select,
+.form-card textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d9d3c7;
+    border-radius: 6px;
+    font-size: 0.96rem;
+    color: var(--text);
+    background-color: #fff;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.form-card input[type="text"]:focus,
+.form-card input[type="date"]:focus,
+.form-card select:focus,
+.form-card textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(91, 124, 153, 0.16);
+}
+
+.form-card textarea {
+    min-height: 180px;
+    resize: vertical;
+    background-color: #fdfcf9;
+    line-height: 1.85;
+}
+
+/* 画像アップロード欄 */
+.form-file-box {
+    padding: 14px 16px;
+    background: #faf8f4;
+    border: 1px dashed #d6cfc1;
+    border-radius: 6px;
+    font-size: 0.88rem;
+    color: #5c5953;
+}
+
+.form-file-box input[type="file"] {
+    width: 100%;
+    font-size: 0.88rem;
+}
+
+/* 公開チェックボックス（横並び崩れ防止） */
+.form-checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    background: #faf8f4;
+    border: 1px solid #e6e0d4;
+    border-radius: 6px;
+}
+
+.form-checkbox-row input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    accent-color: var(--primary);
+    cursor: pointer;
+}
+
+.form-checkbox-row label {
+    display: inline;
+    margin-bottom: 0;
+    font-size: 0.92rem;
+    font-weight: 500;
+    color: var(--text);
+    cursor: pointer;
+}
+
+/* ヘルプ文・エラー表示 */
+.form-help {
+    margin-top: 5px;
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.form-card .errorlist {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 6px 10px;
+    background: #f9efee;
+    border: 1px solid #e9c9c6;
+    border-radius: 5px;
+    color: var(--danger);
+    font-size: 0.82rem;
+}
+
+/* 下部アクション */
+.form-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 1px solid #ede8de;
+}
+
+@media (max-width: 560px) {
+    .form-card {
+        padding: 20px 18px;
     }
 
-    /* ホバー時に展開 */
-    #sidebar:hover {
-        width: 250px; /* 展開時の幅 */
+    .form-row-2col {
+        grid-template-columns: 1fr;
+        gap: 0;
     }
-
-    /* 閉じてる時は文字を隠す（透過度で調整するとスムーズ） */
-    .sidebar-text {
-        opacity: 0;
-        transition: opacity 0.2s ease;
-    }
-
-    #sidebar:hover .sidebar-text {
-        opacity: 1;
-    }
-
-    #main-content {
-        margin-left: 50px;
-        transition: margin-left 0.3s ease;
-    }
-    @media (max-width: 767.98px) {
-        #main-content {
-            margin-left: 0 !important;
-        }
-    }
+}

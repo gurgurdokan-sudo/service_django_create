@@ -1,44 +1,63 @@
 {% extends 'diary/base.html' %}
 
-{% block title %}{{ entry.title }} | 日報{% endblock %}
+{% block title %}{{ entry.title }} | 日報詳細{% endblock %}
 
 {% block content %}
-<div class="card">
-    {% include "dashboard/components/messages.html" %}
-  <p class="meta">
-    {{ entry.date|date:"Y年n月j日（D）" }} {{ entry.get_mood_display }}
-    {% if entry.is_public %}
-      <span style="margin-left:8px; color:#2b7a0b; font-weight:bold;">[公開]</span>
-    {% else %}
-      <span style="margin-left:8px; color:#666;">[非公開]</span>
-    {% endif %}
-  </p>
-  <h2 style="margin:8px 0 16px;">{{ entry.title }}</h2>
+<div class="report-card">
+  {% include "dashboard/components/messages.html" %}
 
-  <p style="white-space:pre-wrap;">{{ entry.body }}</p>
+  <!-- ヘッダー部：日付とステータスをまとめる -->
+  <div class="report-header">
+    <div class="report-date-wrap">
+      <span class="report-date">{{ entry.date|date:"Y年n月j日" }}（{{ entry.date|date:"D" }}）</span>
+      {% if entry.get_mood_display %}
+        <span class="mood-badge mood-{{ entry.mood }}">{{ entry.get_mood_display }}</span>
+      {% endif %}
+    </div>
+    <div class="report-status">
+      {% if entry.is_public %}
+        <span class="badge badge-public">公開中</span>
+      {% else %}
+        <span class="badge badge-private">非公開</span>
+      {% endif %}
+    </div>
+  </div>
 
-  {% if entry.image %}
-      {# 変更: 直接のメディアURLではなく権限確認付きURLを使う #}
-      <div style="margin:0 auto 16px; max-width:560px; text-align:center;">
-          <img
-            src="{% url 'diary:image' entry.pk %}"
-            alt="日報の画像"
-            style="display:block; width:100%; max-width:100%; max-height:480px; object-fit:contain; margin:0 auto; border-radius:8px;"
-          >
+  <!-- タイトル部：下線で本文としっかり区切る -->
+  <h2 class="report-title">{{ entry.title }}</h2>
+
+  <!-- 本文エリア：ノート風スタイル -->
+  <div class="report-body-box">
+    <div class="report-content">{{ entry.body }}</div>
+
+    {% if entry.image %}
+      <div class="report-image-wrap">
+        <img
+          src="{% url 'diary:image' entry.pk %}"
+          alt="日報の添付画像"
+          class="report-image"
+        >
       </div>
-  {% endif %}
+    {% endif %}
+  </div>
 
-  <p class="meta" style="margin-top:24px;">最終更新: {{ entry.updated_at|date:"Y/m/d H:i" }}</p>
+  <!-- フッター部：更新日時は右下に配置 -->
+  <div class="report-footer">
+    <span class="meta-time">最終更新: {{ entry.updated_at|date:"Y/m/d H:i" }}</span>
+  </div>
 </div>
 
+<!-- アクションボタンエリア -->
 <div class="actions">
-  <a class="btn btn-info" href="{% url 'diary:update' entry.pk %}">編集</a>
+  <a class="btn btn-primary" href="{% url 'diary:update' entry.pk %}">
+    <span>編集</span>
+  </a>
   {% if can_delete %}
     <form method="post" action="{% url 'diary:toggle_public' entry.pk %}" style="display:inline;">
       {% csrf_token %}
       <input type="hidden" name="next" value="{% url 'diary:detail' entry.pk %}">
-      <button type="submit" class="btn btn-success">
-        {% if entry.is_public %}非公開に戻す{% else %}公開する{% endif %}
+      <button type="submit" class="btn btn-outline">
+        {% if entry.is_public %}非公開にする{% else %}公開する{% endif %}
       </button>
     </form>
   {% endif %}

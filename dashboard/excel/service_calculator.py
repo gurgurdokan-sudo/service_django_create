@@ -1,8 +1,11 @@
 import logging
+from decimal import Decimal, ROUND_DOWN
+
+from dashboard.models.const import CARE_LEVEL_LIMIT_UNITS, benefit_limit_rate
+
 logger = logging.getLogger(__name__)
 
-from decimal import Decimal, ROUND_DOWN
-from dashboard.models.const import CARE_LEVEL_LIMIT_UNITS, benefit_limit_rate
+
 class ServiceSheetCalculator:
     def __init__(self, context):
         self.office = context['office']
@@ -14,13 +17,14 @@ class ServiceSheetCalculator:
         # self.target_date = date(self.year, self.month, 1)
 
         cert = self.user.get_certificate(self.year, self.month)
-        if not cert: raise ValueError(f"認定情報がありません")
+        if not cert:
+            raise ValueError("認定情報がありません")
 
         self.unit_price = float(self.office.unit_price)
-        self.benefit_rate = float(cert.benefit_rate) # 0.9など
+        self.benefit_rate = float(cert.benefit_rate)  # 0.9など
         # 給付制限がある場合は一段さげる
         if cert.benefit_limit_flag:
-            self.benefit_rete = benefit_limit_rate(self.benefit_rate)
+            self.benefit_rate = benefit_limit_rate(self.benefit_rate)
 
         # 介護度別の支給限度額
         limits = CARE_LEVEL_LIMIT_UNITS
@@ -163,33 +167,35 @@ class ServiceSheetCalculator:
                 "cost_total": cost_total,
                 "benefit_rate": self.benefit_rate,
                 "benefit_amount": benefit_amount,
-                "user_share_amount":  (cost_total + 5) // rate,
+                "user_share_amount": (cost_total + 5) // rate,
                 "over_units": max(0, self.total_act_price_unit - self.max_payment),
             })
 
         return sheet2_rows
 
     def get_results(self):
-        # 1. 限度額振り分け（処遇改善加算は限度額判定の対象外）
+        # 限度額振り分け（処遇改善加算は限度額判定の対象外）
         within_units = min(self.total_act_price_unit, self.max_payment)
         over_units = max(0, self.total_act_price_unit - self.max_payment)
 
-        # 2. デフォルト加算（処遇改善加算）
+        # デフォルト加算（処遇改善加算）
         def_unit = 0
         if self.office.default_service:
             def_unit = self.office.default_service.get_unit(within_units)
 
-        # 3. 表示する集計行ごとに金額を計算する 行ごとに1円未満を切り捨ててから最終合計を足す
+        # 合算ベースで費用総額・保険給付額を1回で切り捨て（国保連CSV/請求書/月次記録/Sheet2合計行の正）
+        covered_units = within_units + def_unit
+        total_cost = _yen(covered_units, self.unit_price)
+        benefit_amount = _yen(total_cost, self.benefit_rate)
+
+        # 集計行（限度内サービス）行ごと切り捨て、処遇改善行を端数調整として逆算
         service_total_cost = _yen(within_units, self.unit_price)
-        def_total_cost = _yen(def_unit, self.unit_price)
-        total_cost = service_total_cost + def_total_cost
+        def_total_cost = total_cost - service_total_cost
         over_cost = _yen(over_units, self.unit_price)
 
-        # 4. 各集計行で保険給付額を計算し、その後に合算
         service_benefit_amount = _yen(service_total_cost, self.benefit_rate)
-        def_benefit_amount = _yen(def_total_cost, self.benefit_rate)
+        def_benefit_amount = benefit_amount - service_benefit_amount
 
-        benefit_amount = service_benefit_amount + def_benefit_amount
         raw_user_share = total_cost - benefit_amount
 
         if self.is_hogo:
@@ -202,29 +208,34 @@ class ServiceSheetCalculator:
             user_share_amount = raw_user_share
 
         return {
-            'actual_count': self.actual_days,                   # 日数
-            'within_units': within_units,                       # 限度内単位数
-            'over_units': over_units,                           # 限度額を超えた単位数
-            'total_cost': total_cost,                           # 集計行ごとの費用総額の合計(10割)
-            'benefit_amount': benefit_amount,                   # 集計行ごとの保険給付額の合計
-            'public_amount': public_amount,                     # 公費請求
-            'user_amount': raw_user_share + over_cost,          # 本人支払(超過分込)
-            'user_share_amount': user_share_amount + over_cost, # React用 本人支払(超過分込)
-            'def_unit': def_unit,                               # 改善加算の単位数
-            'def_total_cost': def_total_cost,
+            'actual_count': self.actual_days,                    # 日数
+            'within_units': within_units,                        # 限度内単位数
+            'over_units': over_units,                            # 限度額を超えた単位数
+            'total_cost': total_cost,                            # 合算ベースの費用総額(10割)
+            'benefit_amount': benefit_amount,                    # 合算ベースの保険給付額
+            'service_total_cost': service_total_cost,            # 集計行：限度内サービス費用
+            'service_benefit_amount': service_benefit_amount,    # 集計行：限度内サービス保険給付額
+            'public_amount': public_amount,                      # 公費請求
+            'user_amount': raw_user_share + over_cost,           # 本人支払(超過分込)
+            'user_share_amount': user_share_amount + over_cost,  # React用 本人支払(超過分込)
+            'def_unit': def_unit,                                # 改善加算の単位数
+            'def_total_cost': def_total_cost,                    # 端数調整後の処遇改善費用
+            'def_benefit_amount': def_benefit_amount,            # 端数調整後の処遇改善保険給付額
             'plan_items': self.plan_items,
             'addon_items': self.addon_items,
             'total_units': self.total_act_price_unit + def_unit, # 処遇改善を含む単位数
             'service_units': self.total_act_price_unit,
             'schedule_plan_items': self.schedule_plan_items,
-            'max_payment': self.max_payment,                    # 区分限度額
+            'max_payment': self.max_payment,                     # 区分限度額
         }
+
 
 def format_comma(value, default=""):
     """数値をカンマ区切りにする。0やNoneの扱いに対応"""
     try:
         val = int(value)
-        if val == 0: return "0"
+        if val == 0:
+            return "0"
         return f"{val:,}"
     except (ValueError, TypeError):
         return default
@@ -232,4 +243,8 @@ def format_comma(value, default=""):
 
 def _yen(value, multiplier):
     """金額：1円未満切り捨て（floatを使わない）"""
-    return int((Decimal(value) * Decimal(str(multiplier))).quantize(Decimal('1'), rounding=ROUND_DOWN))
+    return int(
+        (Decimal(value) * Decimal(str(multiplier))).quantize(
+            Decimal('1'), rounding=ROUND_DOWN
+        )
+    )
