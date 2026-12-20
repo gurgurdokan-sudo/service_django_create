@@ -272,7 +272,7 @@ def _handle_open_daily_report_modal(payload):
         target_date=target_date,
         assigned_users=assigned_users,
         selected_user=active_user,
-        check_lines=check_lines,
+        check_items=check_lines,
     )
     _slack_api_post(
         token,
