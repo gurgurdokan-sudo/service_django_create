@@ -60,8 +60,15 @@ def download_claim_invoice_pdf(request, user_id):
     # 実際のUseUserとOfficeの紐付けフィールドで必ず権限を確認する
     user = get_object_or_404(UseUser, id=user_id)
 
-    year = int(request.GET["year"])
-    month = int(request.GET["month"])
+    year_value = request.GET.get("year") or request.GET.get("dis_year")
+    month_value = request.GET.get("month") or request.GET.get("dis_month")
+    if not year_value or not month_value:
+        return HttpResponse("年月が指定されていません", status=400)
+    try:
+        year = int(year_value)
+        month = int(month_value)
+    except (TypeError, ValueError):
+        return HttpResponse("年月の指定が不正です", status=400)
     xlsx_path, filename = get_claim_invoice_path(user, year, month)
 
     pdf_bytes = convert_xlsx_to_pdf(xlsx_path)
