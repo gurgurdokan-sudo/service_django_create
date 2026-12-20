@@ -113,6 +113,7 @@ def build_daily_report_modal(
         addon_items = [item for item in resolved_items if item.get("kind") == "addon"]
         basic_options = []
         initial_basic_option = None
+        scheduled_basic_option = None
         for item in plan_items[:10]:
             option = {
                 "text": {"type": "plain_text", "text": item["label"][:75]},
@@ -121,9 +122,11 @@ def build_daily_report_modal(
             basic_options.append(option)
             if initial_basic_option is None and item.get("checked"):
                 initial_basic_option = option
+            if scheduled_basic_option is None and item.get("is_scheduled"):
+                scheduled_basic_option = option
         if basic_options:
             if initial_basic_option is None:
-                initial_basic_option = basic_options[0]
+                initial_basic_option = scheduled_basic_option or basic_options[0]
             blocks.append({
                 "type": "input",
                 "block_id": "basic_block",
@@ -261,13 +264,14 @@ def get_daily_check_items(office, target_date, user):
 
         is_scheduled = schedule.get(day_key) == "1"
         is_actual_main = day_actual.get("main") == "1"
-        if is_scheduled or is_actual_main:
+        if plan.can_edit_day(target_date.day):
             items.append({
                 "key": f"plan:{plan.pk}",
                 "kind": "plan",
                 "plan_id": plan.pk,
                 "label": f"基本サービス: {plan.service_name}（{plan.unit}単位）",
                 "checked": is_actual_main,
+                "is_scheduled": is_scheduled,
             })
 
     addon_map = collect_addon_entries_for_day(record, plans, day_key)
