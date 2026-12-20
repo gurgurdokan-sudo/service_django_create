@@ -83,6 +83,13 @@ def build_daily_report_modal(
         else get_daily_check_items(office, target_date, selected_user)
     )
 
+    resolved_items = [
+        item
+        if isinstance(item, dict)
+        else {"key": f"legacy:{idx}", "label": str(item), "checked": False}
+        for idx, item in enumerate(resolved_items or [])
+    ]
+
     blocks = [
         {
             "type": "input",

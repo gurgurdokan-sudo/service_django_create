@@ -10,10 +10,8 @@ from django.urls import reverse
 
 from dashboard.models import ServicePlan, UseUser, Office
 from dashboard.services.daily_report_modal import (
-    get_daily_check_summary,
-)
-from dashboard.services.daily_report_modal import (
     build_daily_report_modal,
+    get_daily_check_items,
 )
 
 import logging
@@ -224,7 +222,7 @@ def _get_assigned_users_for_modal(office, target_date, slack_user_id):
 
 
 def _load_modal_target_and_checks(office, target_date, slack_user_id, selected_user=None):
-    """モーダル描画に必要な対象利用者一覧と、選択中ユーザーの当日確認対象を返す。"""
+    """モーダル描画に必要な対象利用者一覧と、選択中ユーザーの当日確認項目を返す。"""
     assigned_users = _get_daily_report_target_users(
         office=office,
         target_date=target_date,
@@ -234,8 +232,8 @@ def _load_modal_target_and_checks(office, target_date, slack_user_id, selected_u
         return [], None, []
 
     active_user = selected_user or assigned_users[0]
-    check_lines = get_daily_check_summary(office, target_date, active_user)
-    return assigned_users, active_user, check_lines
+    check_items = get_daily_check_items(office, target_date, active_user)
+    return assigned_users, active_user, check_items
 
 
 def _handle_open_daily_report_modal(payload):
