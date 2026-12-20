@@ -31,7 +31,7 @@ def build_daily_report_schedule_blocks(selected_user, check_lines):
 
 
 def get_daily_check_items(office, target_date, user):
-    """指定利用者の当日確認対象（基本サービス・加算・諸費用）を構造化して返す。"""
+    """指定利用者の当日確認対象（基本サービス・加算・諸費用）を重複なく返す。"""
     if user is None:
         return []
 
@@ -48,13 +48,15 @@ def get_daily_check_items(office, target_date, user):
         return []
 
     day_key = str(target_date.day)
+    plans = list(record.plans.all())
+    primary_plan_id = plans[0].pk if plans else None
     items = []
 
-    for plan in record.plans.all():
+    # 基本サービス（planごと）
+    for plan in plans:
         schedule = getattr(plan, "schedule_dict", {}) or {}
         actual = getattr(plan, "actual_dict", {}) or {}
         day_actual = actual.get(day_key) if isinstance(actual.get(day_key), dict) else {}
-        day_addons = day_actual.get("addon") if isinstance(day_actual.get("addon"), dict) else {}
 
         is_scheduled = schedule.get(day_key) == "1"
         is_actual_main = day_actual.get("main") == "1"
@@ -64,30 +66,44 @@ def get_daily_check_items(office, target_date, user):
                 "kind": "plan",
                 "plan_id": plan.pk,
                 "label": f"基本サービス: {plan.service_name}（{plan.unit}単位）",
-                "checked": is_actual_main or is_scheduled,
+                # 「確認した」ことを残すため、予定のみではONにせず実績済みのみON
+                "checked": is_actual_main,
             })
 
-        all_addons = getattr(record, "all_addons", {}) or {}
-        for addon_item in all_addons.values():
-            addon = addon_item.get("addon")
-            days = {str(d) for d in (addon_item.get("days") or [])}
-            if not addon or day_key not in days:
-                continue
-            addon_id_str = str(addon.pk)
-            label_prefix = (
-                "諸費用"
-                if getattr(addon, "insurance_type", "") == "self_pay"
-                else "加算"
+    # 加算・諸費用（record単位で1回だけ集計し、重複を防ぐ）
+    all_addons = getattr(record, "all_addons", {}) or {}
+    seen_addon_ids = set()
+    for addon_item in all_addons.values():
+        addon = addon_item.get("addon")
+        days = {str(d) for d in (addon_item.get("days") or [])}
+        if not addon or day_key not in days:
+            continue
+        if addon.pk in seen_addon_ids:
+            continue
+        seen_addon_ids.add(addon.pk)
+
+        addon_id_str = str(addon.pk)
+        has_actual_addon = any(
+            isinstance((getattr(p, "actual_dict", {}) or {}).get(day_key), dict)
+            and addon_id_str in (
+                ((getattr(p, "actual_dict", {}) or {}).get(day_key) or {}).get("addon") or {}
             )
-            items.append({
-                "key": f"addon:{plan.pk}:{addon.pk}",
-                "kind": "addon",
-                "plan_id": plan.pk,
-                "addon_id": addon.pk,
-                "addon_name": addon.service_name,
-                "label": f"{label_prefix}: {addon.service_name}（{plan.service_name}）",
-                "checked": addon_id_str in day_addons or is_scheduled,
-            })
+            for p in plans
+        )
+        label_prefix = (
+            "諸費用"
+            if getattr(addon, "insurance_type", "") == "self_pay"
+            else "加算"
+        )
+        items.append({
+            "key": f"addon:{addon.pk}",
+            "kind": "addon",
+            "plan_id": primary_plan_id,
+            "addon_id": addon.pk,
+            "addon_name": addon.service_name,
+            "label": f"{label_prefix}: {addon.service_name}",
+            "checked": has_actual_addon,
+        })
 
     return items
 

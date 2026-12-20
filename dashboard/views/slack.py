@@ -346,7 +346,7 @@ def _is_monthly_record_confirmed(record):
 
 
 def _apply_check_answers_to_actual(office, record, target_date, values):
-    """確認チェックボックスの回答を各 ServicePlan.actual_json[日] へ反映する。"""
+    """確認チェックボックス＋予定外加算の回答を、対象分のみ ServicePlan.actual_json[日] へ反映する。"""
     check_block = values.get("check_block") or {}
     check_action = check_block.get("check_select") or {}
     selected_keys = {
@@ -355,38 +355,75 @@ def _apply_check_answers_to_actual(office, record, target_date, values):
         if opt.get("value") is not None
     }
 
+    extra_block = values.get("extra_addon_block") or {}
+    extra_action = extra_block.get("extra_addon_select") or {}
+    extra_addon_ids = {
+        str(opt.get("value"))
+        for opt in (extra_action.get("selected_options") or [])
+        if opt.get("value") is not None
+    }
+
     day_key = str(target_date.day)
     check_items = get_daily_check_items(office, target_date, record.user)
+    plans = list(record.plans.all())
+    if not plans:
+        return
 
-    plans_by_id = {plan.pk: plan for plan in record.plans.all()}
-    dirty_plan_ids = set()
-
-    # 一旦、当日分の main / addon を初期化してから選択分を書き込む
-    for plan in plans_by_id.values():
+    plans_by_id = {plan.pk: plan for plan in plans}
+    working_actual = {}
+    for plan in plans:
         actual = dict(getattr(plan, "actual_dict", {}) or {})
         day_actual = dict(actual.get(day_key) or {}) if isinstance(actual.get(day_key), dict) else {}
-        day_actual["main"] = "0"
-        day_actual["addon"] = {}
+        day_addon = dict(day_actual.get("addon") or {}) if isinstance(day_actual.get("addon"), dict) else {}
+        day_actual["addon"] = day_addon
         actual[day_key] = day_actual
-        plan.actual_json = actual
-        dirty_plan_ids.add(plan.pk)
+        working_actual[plan.pk] = actual
 
+    dirty_plan_ids = set()
+
+    # 画面に出た基本サービスだけ ON/OFF を反映（出なかった plan は触らない）
     for item in check_items:
-        if item["key"] not in selected_keys:
+        if item["kind"] != "plan":
             continue
-        plan = plans_by_id.get(item["plan_id"])
-        if plan is None:
+        plan_id = item["plan_id"]
+        if plan_id not in working_actual:
             continue
-        day_actual = plan.actual_json[day_key]
-        if item["kind"] == "plan":
-            day_actual["main"] = "1"
-        elif item["kind"] == "addon":
-            day_actual["addon"][str(item["addon_id"])] = item["addon_name"]
+        working_actual[plan_id][day_key]["main"] = "1" if item["key"] in selected_keys else "0"
+        dirty_plan_ids.add(plan_id)
+
+    # 画面に出た加算・諸費用だけ ON/OFF を反映
+    addon_items_by_key = {
+        item["key"]: item for item in check_items if item["kind"] == "addon"
+    }
+    target_plan_id = plans[0].pk
+    for key, item in addon_items_by_key.items():
+        addon_id_str = str(item["addon_id"])
+        checked = key in selected_keys
+        for plan in plans:
+            day_addon = working_actual[plan.pk][day_key]["addon"]
+            if checked and plan.pk == target_plan_id:
+                day_addon[addon_id_str] = item["addon_name"]
+            elif not checked and addon_id_str in day_addon:
+                del day_addon[addon_id_str]
+                dirty_plan_ids.add(plan.pk)
+        if checked:
+            dirty_plan_ids.add(target_plan_id)
+
+    # 予定外加算の追加（multi_static_select: extra_addon_block / extra_addon_select）
+    if extra_addon_ids:
+        from dashboard.models import AddOnService
+
+        addons = AddOnService.objects.filter(pk__in=extra_addon_ids)
+        day_addon = working_actual[target_plan_id][day_key]["addon"]
+        addon: AddOnService
+        for addon in addons:
+            day_addon[str(addon.pk)] = addon.service_name
+        dirty_plan_ids.add(target_plan_id)
 
     for plan_id in dirty_plan_ids:
         plan = plans_by_id[plan_id]
+        plan.actual_json = working_actual[plan_id]
         plan.save(update_fields=["actual_json"])
-
 
 def _handle_daily_report_user_select(payload):
     """モーダル内で利用者選択が変更されたときに views.update で再描画する。"""
@@ -470,7 +507,7 @@ def _handle_daily_report_submission(payload):
     if errors:
         return JsonResponse({"response_action": "errors", "errors": errors})
 
-    use_user = get_object_or_404(
+    use_user:UseUser = get_object_or_404(
         UseUser.objects.filter(
             pk=int(user_opt["value"]),
             monthly_records__office=office,
