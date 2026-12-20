@@ -72,6 +72,7 @@ def get_users_scheduled_on(target_date: date_cls, office) -> list[UseUser]:
     ).select_related('user')
 
     # schedule_json から該当日の予定が '1' のものを抽出し、userを取り出す順序を保持
+    plan:ServicePlan
     scheduled_users = [
         plan.user for plan in plans
         if (plan.schedule_json or {}).get(day_str) == '1'
@@ -166,6 +167,7 @@ def _get_scheduled_users_for_day(office, target_date):
     )
 
     users_by_id = {}
+    plan:ServicePlan
     for plan in plans:
         schedule = getattr(plan, "schedule_dict", None)
         if not isinstance(schedule, dict):
@@ -177,8 +179,10 @@ def _get_scheduled_users_for_day(office, target_date):
 
 
 def _get_daily_report_target_users(office, target_date, slack_user_id=None):
-    """モーダル用の利用者候補を返す。割り当てが無くても当日予定あり利用者を返す。"""
+    """モーダル用の利用者候補を返す。割り当てが無ければ当日予定あり利用者にフォールバックする。"""
     scheduled_users = _get_scheduled_users_for_day(office, target_date)
+    if not scheduled_users:
+        scheduled_users = get_users_scheduled_on(target_date, office)
     if not scheduled_users:
         return []
 
@@ -202,7 +206,7 @@ def _get_daily_report_target_users(office, target_date, slack_user_id=None):
         ).values_list("user_id", flat=True)
     )
     if not assigned_ids:
-        # 割り当てが無い日（管理者押下など）でも候補を空にしない
+        # 担当割り当てが無い日は予定ベース全員を返す
         return scheduled_users
 
     # 担当ありは先頭に並べつつ、候補自体は予定ベースで維持する
