@@ -299,5 +299,7 @@ def _slack_api_post(token, method, payload):
     with urllib.request.urlopen(req, timeout=15) as res:
         body = json.loads(res.read().decode("utf-8"))
     if not body.get("ok"):
-        raise RuntimeError(f"Slack API {method} failed: {body.get('error')}")
+        messages = (body.get("response_metadata") or {}).get("messages") or []
+        detail = ": " + "; ".join(str(m) for m in messages) if messages else ""
+        raise RuntimeError("Slack API %s failed: %s%s" % (method, body.get("error"), detail))
     return body

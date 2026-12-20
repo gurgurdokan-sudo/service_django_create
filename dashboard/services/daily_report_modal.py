@@ -291,7 +291,13 @@ def get_extra_addon_options(office):
         addons = list(AddOnService.objects.order_by("service_code", "id")[:100])
 
     options = []
-    for addon in addons[:100]:
+    seen_pks = set()
+    for addon in addons:
+        if addon.pk in seen_pks:
+            continue
+        seen_pks.add(addon.pk)
+        if len(options) >= 100:
+            break
         prefix = "諸費用" if getattr(addon, "insurance_type", "") == "self_pay" else "加算"
         label = f"{prefix}: {addon.service_name}"[:75]
         options.append({
