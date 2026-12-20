@@ -37,48 +37,61 @@ def get_extra_addon_options(office):
         })
     return options
 
+def _extract_addon_ids_from_pattern(addon_pattern):
+    """record.addon_pattern から加算IDのリストを抽出する。"""
+    if not addon_pattern:
+        return []
+
+    raw_ids = []
+    if isinstance(addon_pattern, dict):
+        raw_ids = list(addon_pattern.keys())
+    elif isinstance(addon_pattern, (list, tuple, set)):
+        raw_ids = list(addon_pattern)
+    else:
+        return []
+
+    ids = []
+    for raw_id in raw_ids:
+        try:
+            addon_id = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+        if addon_id > 0:
+            ids.append(addon_id)
+    return ids
+
 
 def _collect_addon_entries_for_day(record, plans, day_key):
-    """実績（all_addons）と予定側（存在する場合）から当日確認対象の加算を収集する。"""
+    """実績（all_addons）と予定（addon_pattern × 当日schedule_json=='1'）から加算を収集する。"""
     collected = {}
 
-    def _register(addon, days):
-        if addon is None:
-            return
-        day_set = {str(d) for d in (days or [])}
-        if day_key not in day_set:
-            return
-        collected[addon.pk] = addon
-
-    # 1. 既存の実績ベース集計（事前流し込み分を含む）
+    # 既存の実績ベース集計（事前流し込み分を含む）
     for item in (getattr(record, "all_addons", {}) or {}).values():
-        _register(item.get("addon"), item.get("days"))
+        addon = item.get("addon")
+        if addon is None:
+            continue
+        days = {str(d) for d in (item.get("days") or [])}
+        if day_key in days:
+            collected[addon.pk] = addon
 
-    # 2. レコード/Plan側に予定ベースの加算属性がある場合のフォールバック
-    for attr in ("schedule_addons", "scheduled_addons", "planned_addons"):
-        raw = getattr(record, attr, None)
-        if isinstance(raw, dict):
-            for item in raw.values():
-                if isinstance(item, dict):
-                    _register(item.get("addon"), item.get("days"))
-
+    #  予定側：当日に schedule_json == '1' の plan があれば addon_pattern を確認対象に追加
+    has_scheduled_day = False
     for plan in plans:
-        for attr in ("schedule_addons", "scheduled_addons", "addon_schedule_dict"):
-            raw = getattr(plan, attr, None)
-            if isinstance(raw, dict):
-                day_val = raw.get(day_key)
-                if isinstance(day_val, dict):
-                    for addon_id, addon_obj in day_val.items():
-                        if hasattr(addon_obj, "pk"):
-                            collected[addon_obj.pk] = addon_obj
-                        else:
-                            addon = AddOnService.objects.filter(pk=addon_id).first()
-                            if addon:
-                                collected[addon.pk] = addon
+        schedule = getattr(plan, "schedule_dict", None)
+        if not isinstance(schedule, dict):
+            schedule = getattr(plan, "schedule_json", None) or {}
+        if schedule.get(day_key) == "1":
+            has_scheduled_day = True
+            break
+
+    if has_scheduled_day:
+        pattern_ids = _extract_addon_ids_from_pattern(getattr(record, "addon_pattern", None))
+        missing_ids = [addon_id for addon_id in pattern_ids if addon_id not in collected]
+        if missing_ids:
+            for addon in AddOnService.objects.filter(pk__in=missing_ids):
+                collected[addon.pk] = addon
 
     return collected
-
-
 
 
 def build_daily_report_schedule_blocks(selected_user, check_lines):
@@ -119,7 +132,11 @@ def get_daily_check_items(office, target_date, user):
 
     day_key = str(target_date.day)
     plans = list(record.plans.all())
-    primary_plan_id = plans[0].pk if plans else None
+    scheduled_plan = next(
+        (p for p in plans if p.schedule_dict.get(day_key) == "1"),
+        plans[0] if plans else None,
+    )
+    primary_plan_id = scheduled_plan.pk if scheduled_plan else None
     items = []
 
     for plan in plans:
