@@ -10,7 +10,7 @@ services:
       - .:/app
     depends_on:
       - db
-    command: python manage.py runserver 0.0.0.0:8000
+    command: gunicorn app.wsgi:application --bind 0.0.0.0:8000 --workers 2 --threads 2 --timeout 120 --access-logfile - --error-logfile -
     environment:
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
@@ -25,7 +25,7 @@ services:
     environment:
       POSTGRES_DB: service_db
       POSTGRES_USER: django
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is not set in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
