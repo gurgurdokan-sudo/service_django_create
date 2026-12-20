@@ -1,11 +1,21 @@
-# utils.py
-from datetime import date as date_cls
-from django.urls import reverse
-from dashboard.models import ServicePlan, UseUser
 import json
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
+from datetime import date as date_cls, date
+
+from django.contrib.auth import get_user_model
+from django.http import JsonResponse, HttpResponse
+from django.shortcuts import get_object_or_404
+from django.urls import reverse
+from dashboard.models import ServicePlan, UseUser, Office
+from dashboard.management.commands.notify_daily_report import (
+    build_daily_report_modal,
+    get_daily_check_summary,
+)
+
 import logging
+
+from dashboard.views.slack import _slack_api_post
 
 logger = logging.getLogger(__name__)
 
@@ -137,3 +147,102 @@ def send_slack_message(office, channel_id, text, blocks=None):
             channel_id,
         )
         return False
+
+
+def _get_daily_report_target_users(office, target_date, slack_user_id=None):
+    """日報依頼・モーダル表示の対象利用者を共通条件で取得する。"""
+    qs = UseUser.objects.filter(
+        assignments__date=target_date,
+        assignments__is_daily_reporter=True,
+        monthly_records__office=office,
+        monthly_records__date__year=target_date.year,
+        monthly_records__date__month=target_date.month,
+    )
+
+    if slack_user_id:
+        user_model = get_user_model()
+        staff = user_model.objects.filter(
+            office=office,
+            slack_user_id=slack_user_id,
+            is_active=True,
+        ).first()
+        if staff is not None:
+            staff_qs = qs.filter(assignments__employee=staff).distinct()
+            if staff_qs.exists():
+                return list(staff_qs)
+
+    return list(qs.distinct())
+
+
+def _get_assigned_users_for_modal(office, target_date, slack_user_id):
+    return _get_daily_report_target_users(
+        office=office,
+        target_date=target_date,
+        slack_user_id=slack_user_id,
+    )
+
+
+def _load_modal_target_and_checks(office, target_date, slack_user_id, selected_user=None):
+    """モーダル描画に必要な対象利用者一覧と、選択中ユーザーの当日確認対象を返す。"""
+    assigned_users = _get_daily_report_target_users(
+        office=office,
+        target_date=target_date,
+        slack_user_id=slack_user_id,
+    )
+    if not assigned_users:
+        return [], None, []
+
+    active_user = selected_user or assigned_users[0]
+    check_lines = get_daily_check_summary(office, target_date, active_user)
+    return assigned_users, active_user, check_lines
+
+
+def _handle_open_daily_report_modal(payload):
+    actions = payload.get("actions") or []
+    action = actions[0] if actions else {}
+    meta = json.loads(action.get("value") or "{}")
+
+    office = get_object_or_404(Office, pk=meta["office_id"])
+    channel_id = meta.get("channel_id") or office.channel
+    target_date = date.fromisoformat(meta["date"])
+    slack_user_id = (payload.get("user") or {}).get("id", "")
+
+    token = getattr(office, "_slack_bot_token", None)
+    if not token:
+        return JsonResponse({"ok": False, "error": "missing_bot_token"}, status=400)
+
+    assigned_users, active_user, check_lines = _load_modal_target_and_checks(
+        office=office,
+        target_date=target_date,
+        slack_user_id=slack_user_id,
+    )
+    if not assigned_users:
+        if channel_id:
+            _slack_api_post(
+                token,
+                "chat.postEphemeral",
+                {
+                    "channel": channel_id,
+                    "user": slack_user_id,
+                    "text": f"{target_date:%m月%d日} の日報担当利用者が登録されていないためモーダルを開けません。",
+                },
+            )
+        return HttpResponse("", status=200)
+
+    modal = build_daily_report_modal(
+        office=office,
+        channel_id=channel_id,
+        target_date=target_date,
+        assigned_users=assigned_users,
+        selected_user=active_user,
+        check_lines=check_lines,
+    )
+    _slack_api_post(
+        token,
+        "views.open",
+        {
+            "trigger_id": payload["trigger_id"],
+            "view": modal,
+        },
+    )
+    return HttpResponse("", status=200)

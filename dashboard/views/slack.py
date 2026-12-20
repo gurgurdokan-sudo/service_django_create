@@ -22,7 +22,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from dashboard.management.commands.notify_daily_report import build_daily_report_modal
-from dashboard.utils import send_slack_message
+from dashboard.utils import send_slack_message, _handle_open_daily_report_modal
 from dashboard.models import Office, ServicePlan, UseUser
 from diary.models import Entry
 from employees.models import Assignment, Staff
@@ -273,44 +273,117 @@ def _get_assigned_users_for_modal(office, target_date, slack_user_id):
         if staff_qs.exists():
             return list(staff_qs)
     return list(qs.distinct())
-def _handle_open_daily_report_modal(payload):
-    actions = payload.get("actions") or []
-    action = actions[0] if actions else {}
-    meta = json.loads(action.get("value") or "{}")
 
-    office = get_object_or_404(Office, pk=meta["office_id"])
-    channel_id = meta.get("channel_id") or office.channel
-    target_date = date.fromisoformat(meta["date"])
-    slack_user_id = (payload.get("user") or {}).get("id", "")
-
-    assigned_users = _get_assigned_users_for_modal(office, target_date, slack_user_id)
-    token = getattr(office, "_slack_bot_token", None)
-    if not token:
-        return JsonResponse({"ok": False, "error": "missing_bot_token"}, status=400)
-
-    if not assigned_users:
-        if channel_id:
-            _slack_api_post(
-                token,
-                "chat.postEphemeral",
-                {
-                    "channel": channel_id,
-                    "user": slack_user_id,
-                    "text": f"{target_date:%m月%d日} の日報担当利用者が登録されていないためモーダルを開けません。",
-                },
-            )
-        return HttpResponse("", status=200)
-
-    modal = build_daily_report_modal(office, channel_id, target_date, assigned_users)
-    _slack_api_post(
-        token,
-        "views.open",
-        {
-            "trigger_id": payload["trigger_id"],
-            "view": modal,
-        },
+def _resolve_daily_report_responder(office, target_date, use_user, slack_user_id):
+    """日報・確認回答の権限者を返す。許可されない場合はエラーメッセージを返す。"""
+    assigned_slack_ids = set(
+        Staff.objects.filter(
+            office=office,
+            is_active=True,
+            assignments__user=use_user,
+            assignments__date=target_date,
+            assignments__is_daily_reporter=True,
+        )
+        .exclude(slack_user_id__isnull=True)
+        .exclude(slack_user_id="")
+        .values_list("slack_user_id", flat=True)
     )
-    return HttpResponse("", status=200)
+
+    if assigned_slack_ids:
+        if slack_user_id not in assigned_slack_ids:
+            return None, "この利用者の日報・確認回答は担当スタッフ本人のみ可能です。"
+        staff = Staff.objects.filter(
+            office=office,
+            is_active=True,
+            slack_user_id=slack_user_id,
+        ).first()
+        return staff, None
+
+    # 割り当て無し：事務所管理者（消去権限保持者）1人のみ許可
+    admins = list(
+        Staff.objects.filter(
+            office=office,
+            is_active=True,
+            can_delete=True,
+        )
+        .exclude(slack_user_id__isnull=True)
+        .exclude(slack_user_id="")
+        .order_by("id")
+    )
+    if len(admins) != 1:
+        return None, "担当割り当てがないため、管理者が1名に特定できない場合は受付できません。"
+    if admins[0].slack_user_id != slack_user_id:
+        return None, "担当割り当てがないため、事務所管理者のみ回答できます。"
+    return admins[0], None
+
+
+def _is_monthly_record_confirmed(record):
+    """月次記録が確定済みか判定する（モデル側のフィールド名差異を吸収）。"""
+    if record is None:
+        return False
+    for attr in ("is_confirmed", "is_locked", "is_finalized"):
+        if hasattr(record, attr) and bool(getattr(record, attr)):
+            return True
+    if hasattr(record, "confirmed_at") and getattr(record, "confirmed_at") is not None:
+        return True
+    status = getattr(record, "status", None)
+    if status in ("confirmed", "locked", "finalized", "submitted"):
+        return True
+    return False
+
+
+def _apply_check_answers_to_actual(record, target_date, values):
+    """確認回答を実績（actual_json）へ反映する。"""
+    check_block = values.get("check_block") or {}
+    selected_options = []
+    for action_data in check_block.values():
+        if not isinstance(action_data, dict):
+            continue
+        if "selected_options" in action_data:
+            selected_options.extend(action_data.get("selected_options") or [])
+        elif action_data.get("selected_option"):
+            selected_options.append(action_data["selected_option"])
+
+    if not selected_options:
+        return
+
+    day_key = str(target_date.day)
+    selected_values = {
+        str(opt.get("value")) for opt in selected_options if opt.get("value") is not None
+    }
+
+    # 基本サービス（例: "plan:<id>"）
+    for plan in record.plans.all():
+        if f"plan:{plan.pk}" not in selected_values:
+            continue
+        actual = dict(getattr(plan, "actual_dict", {}) or {})
+        day_info = dict(actual.get(day_key) or {})
+        day_info["main"] = "1"
+        actual[day_key] = day_info
+        if hasattr(plan, "actual_json"):
+            plan.actual_json = actual
+            plan.save(update_fields=["actual_json"])
+
+    # 加算・諸費用（例: "addon:<code_or_id>"）
+    all_addons = getattr(record, "all_addons", {}) or {}
+    addon_targets = {}
+    for item in all_addons.values():
+        addon = item.get("addon")
+        if not addon:
+            continue
+        key = f"addon:{getattr(addon, 'service_code', addon.pk)}"
+        if key in selected_values:
+            addon_targets[key] = addon
+
+    if addon_targets and hasattr(record, "actual_json"):
+        record_actual = dict(getattr(record, "actual_json", {}) or {})
+        day_addons = set(str(x) for x in (record_actual.get(day_key) or []))
+        for addon in addon_targets.values():
+            day_addons.add(str(getattr(addon, "service_code", addon.pk)))
+        record_actual[day_key] = sorted(day_addons)
+        record.actual_json = record_actual
+        record.save(update_fields=["actual_json"])
+
 
 def _handle_daily_report_submission(payload):
     view = payload.get("view") or {}
@@ -337,7 +410,7 @@ def _handle_daily_report_submission(payload):
     if errors:
         return JsonResponse({"response_action": "errors", "errors": errors})
 
-    use_user = get_object_or_404(
+    use_user:UseUser = get_object_or_404(
         UseUser.objects.filter(
             pk=int(user_opt["value"]),
             monthly_records__office=office,
@@ -345,6 +418,35 @@ def _handle_daily_report_submission(payload):
             monthly_records__date__month=target_date.month,
         ).distinct()
     )
+
+    responder, auth_error = _resolve_daily_report_responder(
+        office=office,
+        target_date=target_date,
+        use_user=use_user,
+        slack_user_id=slack_user_id,
+    )
+    if auth_error:
+        return JsonResponse({"response_action": "errors", "errors": {"user_block": auth_error}})
+
+    from dashboard.models import ServiceMonthlyRecord
+
+    record = (
+        ServiceMonthlyRecord.objects.filter(
+            office=office,
+            user=use_user,
+            date__year=target_date.year,
+            date__month=target_date.month,
+        )
+        .prefetch_related("plans")
+        .first()
+    )
+    if _is_monthly_record_confirmed(record):
+        return JsonResponse(
+            {
+                "response_action": "errors",
+                "errors": {"user_block": "確定済み月の実績は変更できないため、日報・確認回答を受け付けられません。"},
+            }
+        )
 
     create_kwargs = {
         "user": use_user,
@@ -358,13 +460,19 @@ def _handle_daily_report_submission(payload):
     ):
         mood_field = Entry._meta.get_field("mood")
         raw_val = mood_opt["value"]
-        # IntegerField / CharField 両対応
         try:
-            create_kwargs["mood"] = int(raw_val) if mood_field.get_internal_type() in ("IntegerField", "SmallIntegerField", "PositiveSmallIntegerField") else raw_val
+            create_kwargs["mood"] = (
+                int(raw_val)
+                if mood_field.get_internal_type() in ("IntegerField", "SmallIntegerField", "PositiveSmallIntegerField")
+                else raw_val
+            )
         except ValueError:
             create_kwargs["mood"] = raw_val
 
-    Entry.objects.create(**create_kwargs)
+    with transaction.atomic():
+        Entry.objects.create(**create_kwargs)
+        if record is not None:
+            _apply_check_answers_to_actual(record, target_date, values)
 
     token = getattr(office, "_slack_bot_token", None)
     if token and channel_id:
@@ -374,7 +482,7 @@ def _handle_daily_report_submission(payload):
             {
                 "channel": channel_id,
                 "text": (
-                    f"<@{slack_user_id}> さんの日報を受け付けました。\n"
+                    f"<@{slack_user_id}> さんの日報・確認回答を受け付けました。\n"
                     f"利用者: {use_user.name} / タイトル: {title[:80]}"
                 ),
             },
