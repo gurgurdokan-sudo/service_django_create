@@ -264,19 +264,19 @@ class ClaimBuilder:
             if not addon or addon.insurance_type == 'self_pay':
                 continue
             if addon.type == 'rate':
-                logger.warning(f'率加算は下の行で出力: {addon.code}')
+                logger.warning(f'率加算は下の行で出力: {addon.service_code}')
                 continue
             if addon.unit is None:
-                raise ValueError(f"加算単位が設定されていません: {addon.code}")
+                raise ValueError(f"加算単位が設定されていません: {addon.service_code}")
             count = len(item['days'])
-            rows.append(self._detail_row(addon.code, int(addon.unit), count, int(addon.unit) * count))
+            rows.append(self._detail_row(addon.service_code, int(addon.unit), count, int(addon.unit) * count))
 
         if self.default_addon:  # 処遇改善加算などの率加算
             units = self._rate_units()  # 減算後の単位数に率を掛ける
             if units > 0:
                 if units > 9999:
                     logger.warning(f'02の単位数欄は4桁です: {units}')
-                rows.append(self._detail_row(self.default_addon.code, units, 1, units))
+                rows.append(self._detail_row(self.default_addon.service_code, units, 1, units))
         return rows
 
     # ---------- 10 集計情報（2+38=40列） ----------
