@@ -148,6 +148,19 @@ AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY')
 AWS_STORAGE_BUCKET_NAME = os.environ.get('AWS_STORAGE_BUCKET_NAME')
 AWS_REGION = os.environ.get('AWS_REGION', 'ap-northeast-1')
 
+# media（国保連CSV・日報画像など）はS3に保存し、署名付きURLで配信する。
+# バケット名が無い環境（ローカル開発）では従来どおりローカル保存。
+if AWS_STORAGE_BUCKET_NAME:
+    AWS_S3_REGION_NAME = AWS_REGION
+    AWS_DEFAULT_ACL = None
+    AWS_QUERYSTRING_AUTH = True
+    AWS_QUERYSTRING_EXPIRE = 3600
+    AWS_S3_FILE_OVERWRITE = True
+    STORAGES = {
+        "default": {"BACKEND": "storages.backends.s3.S3Storage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+
 
 
 # Database

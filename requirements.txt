@@ -13,3 +13,4 @@ dotenv
 pypdf
 slack_sdk
 gunicorn
+django-storages[s3]
