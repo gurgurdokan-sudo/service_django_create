@@ -1,5 +1,6 @@
 import json
 import re
+from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
@@ -8,45 +9,6 @@ from dashboard.models import Office, UseUser
 from dashboard.utils import send_slack_message
 from diary.models import Entry
 from employees.models import Staff
-
-
-def get_daily_check_summary(office, target_date, user):
-    """指定利用者の当日確認対象（基本サービス・加算・諸費用）を整形して返す。
-
-    基本サービスは schedule_dict の該当日に '1' が立っているものを判定する。
-    加算・諸費用は all_addons（実績/事前流し込みベース）から当日の確認対象を拾う。
-    """
-    if user is None:
-        return []
-
-    lines = []
-
-    record = (
-        user.monthly_records.filter(
-            office=office,
-            date__year=target_date.year,
-            date__month=target_date.month,
-        )
-        .prefetch_related("plans")
-        .first()
-    )
-    day_key = str(target_date.day)
-
-    if record is not None:
-        for plan in record.plans.all():
-            schedule = getattr(plan, "schedule_dict", {}) or {}
-            if schedule.get(day_key) == "1":
-                lines.append(f"基本サービス: {plan.service_name}（{plan.unit}単位）")
-
-        all_addons = getattr(record, "all_addons", {}) or {}
-        for item in all_addons.values():
-            addon = item.get("addon")
-            days = {str(d) for d in (item.get("days") or [])}
-            if addon and day_key in days:
-                label = "諸費用" if getattr(addon, "insurance_type", "") == "self_pay" else "加算"
-                lines.append(f"{label}: {addon.service_name}")
-
-    return lines
 
 
 def build_daily_report_schedule_blocks(selected_user, check_lines):
@@ -68,13 +30,83 @@ def build_daily_report_schedule_blocks(selected_user, check_lines):
     ]
 
 
+def get_daily_check_items(office, target_date, user):
+    """指定利用者の当日確認対象（基本サービス・加算・諸費用）を構造化して返す。"""
+    if user is None:
+        return []
+
+    record = (
+        user.monthly_records.filter(
+            office=office,
+            date__year=target_date.year,
+            date__month=target_date.month,
+        )
+        .prefetch_related("plans")
+        .first()
+    )
+    if record is None:
+        return []
+
+    day_key = str(target_date.day)
+    items = []
+
+    for plan in record.plans.all():
+        schedule = getattr(plan, "schedule_dict", {}) or {}
+        actual = getattr(plan, "actual_dict", {}) or {}
+        day_actual = actual.get(day_key) if isinstance(actual.get(day_key), dict) else {}
+        day_addons = day_actual.get("addon") if isinstance(day_actual.get("addon"), dict) else {}
+
+        is_scheduled = schedule.get(day_key) == "1"
+        is_actual_main = day_actual.get("main") == "1"
+        if is_scheduled or is_actual_main:
+            items.append({
+                "key": f"plan:{plan.pk}",
+                "kind": "plan",
+                "plan_id": plan.pk,
+                "label": f"基本サービス: {plan.service_name}（{plan.unit}単位）",
+                "checked": is_actual_main or is_scheduled,
+            })
+
+        all_addons = getattr(record, "all_addons", {}) or {}
+        for addon_item in all_addons.values():
+            addon = addon_item.get("addon")
+            days = {str(d) for d in (addon_item.get("days") or [])}
+            if not addon or day_key not in days:
+                continue
+            addon_id_str = str(addon.pk)
+            label_prefix = (
+                "諸費用"
+                if getattr(addon, "insurance_type", "") == "self_pay"
+                else "加算"
+            )
+            items.append({
+                "key": f"addon:{plan.pk}:{addon.pk}",
+                "kind": "addon",
+                "plan_id": plan.pk,
+                "addon_id": addon.pk,
+                "addon_name": addon.service_name,
+                "label": f"{label_prefix}: {addon.service_name}（{plan.service_name}）",
+                "checked": addon_id_str in day_addons or is_scheduled,
+            })
+
+    return items
+
+
+def get_daily_check_summary(office, target_date, user):
+    """後方互換用：当日確認対象のラベル一覧を返す。"""
+    return [item["label"] for item in get_daily_check_items(office, target_date, user)]
+
+
 def build_daily_report_modal(
     office,
     channel_id,
     target_date,
     assigned_users,
     selected_user=None,
-    check_lines=None,
+    check_items=None,
+    initial_title="",
+    initial_body="",
+    initial_mood=None,
 ):
     options = [
         {
@@ -91,7 +123,6 @@ def build_daily_report_modal(
         "action_id": "user_select",
         "placeholder": {"type": "plain_text", "text": "利用者を選択"},
         "options": options,
-        # 選択変更時に block_actions を発火させ、views.update で確認対象欄を更新する
         "dispatch_action_config": {"trigger_actions_on": ["on_selected"]},
     }
     if selected_user is not None:
@@ -109,6 +140,39 @@ def build_daily_report_modal(
         }
         for value, label in mood_choices
     ]
+    mood_element: dict[str, Any] = {
+        "type": "static_select",
+        "action_id": "mood_select",
+        "options": mood_options,
+    }
+    if initial_mood is not None:
+        matched_mood = next(
+            (opt for opt in mood_options if opt["value"] == str(initial_mood)),
+            None,
+        )
+        if matched_mood:
+            mood_element["initial_option"] = matched_mood
+
+    title_element = {
+        "type": "plain_text_input",
+        "action_id": "title_input",
+    }
+    if initial_title:
+        title_element["initial_value"] = initial_title[:80]
+
+    body_element = {
+        "type": "plain_text_input",
+        "action_id": "body_input",
+        "multiline": True,
+    }
+    if initial_body:
+        body_element["initial_value"] = initial_body
+
+    resolved_items = (
+        check_items
+        if check_items is not None
+        else get_daily_check_items(office, target_date, selected_user)
+    )
 
     blocks = [
         {
@@ -118,45 +182,77 @@ def build_daily_report_modal(
             "label": {"type": "plain_text", "text": "利用者"},
             "element": user_element,
         },
-        *build_daily_report_schedule_blocks(
-            selected_user=selected_user,
-            check_lines=(
-                check_lines
-                if check_lines is not None
-                else get_daily_check_summary(office, target_date, selected_user)
-            ),
-        ),
+    ]
+
+    if selected_user is None:
+        blocks.append({
+            "type": "section",
+            "block_id": "schedule_summary_block",
+            "text": {
+                "type": "mrkdwn",
+                "text": "*当日の確認対象*\n利用者を選択すると確認項目が表示されます。",
+            },
+        })
+    elif resolved_items:
+        checkbox_options = [
+            {
+                "text": {"type": "plain_text", "text": item["label"][:75]},
+                "value": item["key"],
+            }
+            for item in resolved_items
+        ]
+        initial_options = [
+            opt
+            for opt, item in zip(checkbox_options, resolved_items)
+            if item.get("checked")
+        ]
+        checkbox_element = {
+            "type": "checkboxes",
+            "action_id": "check_select",
+            "options": checkbox_options,
+        }
+        if initial_options:
+            checkbox_element["initial_options"] = initial_options
+
+        blocks.append({
+            "type": "input",
+            "block_id": "check_block",
+            "optional": True,
+            "label": {"type": "plain_text", "text": f"当日確認対象（{selected_user.name}）"},
+            "element": checkbox_element,
+        })
+    else:
+        blocks.append({
+            "type": "section",
+            "block_id": "schedule_summary_block",
+            "text": {
+                "type": "mrkdwn",
+                "text": f"*当日の確認対象（{selected_user.name}）*\n該当日の基本サービス・加算・諸費用はありません。",
+            },
+        })
+
+    blocks.extend([
         {
             "type": "input",
             "block_id": "title_block",
             "label": {"type": "plain_text", "text": "タイトル"},
-            "element": {"type": "plain_text_input", "action_id": "title_input"},
+            "element": title_element,
         },
         {
             "type": "input",
             "block_id": "body_block",
             "label": {"type": "plain_text", "text": "ご様子・報告"},
-            "element": {
-                "type": "plain_text_input",
-                "action_id": "body_input",
-                "multiline": True,
-            },
+            "element": body_element,
         },
-    ]
+    ])
 
     if mood_options:
-        blocks.append(
-            {
-                "type": "input",
-                "block_id": "mood_block",
-                "label": {"type": "plain_text", "text": "気分"},
-                "element": {
-                    "type": "static_select",
-                    "action_id": "mood_select",
-                    "options": mood_options,
-                },
-            }
-        )
+        blocks.append({
+            "type": "input",
+            "block_id": "mood_block",
+            "label": {"type": "plain_text", "text": "気分"},
+            "element": mood_element,
+        })
 
     metadata = json.dumps(
         {
