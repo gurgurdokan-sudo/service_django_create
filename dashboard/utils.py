@@ -9,8 +9,10 @@ from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from dashboard.models import ServicePlan, UseUser, Office
 from dashboard.management.commands.notify_daily_report import (
-    build_daily_report_modal,
     get_daily_check_summary,
+)
+from dashboard.services.daily_report_modal import (
+    build_daily_report_modal,
 )
 
 import logging

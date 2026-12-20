@@ -23,8 +23,10 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from dashboard.management.commands.notify_daily_report import (
-    build_daily_report_modal,
     get_daily_check_items,
+)
+from dashboard.services.daily_report_modal import (
+    build_daily_report_modal,
 )
 from dashboard.models import Office, ServiceMonthlyRecord, ServicePlan, UseUser
 from dashboard.utils import (
