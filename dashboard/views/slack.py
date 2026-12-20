@@ -351,6 +351,10 @@ def _apply_check_answers_to_actual(office, record, target_date, values):
     """確認チェックボックス＋予定外加算の回答を、対象分のみ ServicePlan.actual_json[日] へ反映する。"""
     check_block = values.get("check_block") or {}
     check_action = check_block.get("check_select") or {}
+    basic_block = values.get("basic_block") or {}
+    basic_action = basic_block.get("basic_select") or {}
+    basic_option = basic_action.get("selected_option") or {}
+    basic_key = str(basic_option.get("value")) if basic_option.get("value") else None
     selected_keys = {
         str(opt.get("value"))
         for opt in (check_action.get("selected_options") or [])
@@ -390,7 +394,7 @@ def _apply_check_answers_to_actual(office, record, target_date, values):
         plan_id = item["plan_id"]
         if plan_id not in working_actual:
             continue
-        working_actual[plan_id][day_key]["main"] = "1" if item["key"] in selected_keys else "0"
+        working_actual[plan_id][day_key]["main"] = "1" if (item["key"] == basic_key if basic_key is not None else item["key"] in selected_keys) else ""
         dirty_plan_ids.add(plan_id)
 
     # 画面に出た加算・諸費用だけ ON/OFF を反映

@@ -109,33 +109,57 @@ def build_daily_report_modal(
             },
         })
     elif resolved_items:
-        checkbox_options = [
-            {
+        plan_items = [item for item in resolved_items if item.get("kind") == "plan"]
+        addon_items = [item for item in resolved_items if item.get("kind") == "addon"]
+        basic_options = []
+        initial_basic_option = None
+        for item in plan_items[:10]:
+            option = {
                 "text": {"type": "plain_text", "text": item["label"][:75]},
-                "value": item["key"],
+                "value": item["key"][:75],
             }
-            for item in resolved_items
-        ]
-        initial_options = [
-            opt
-            for opt, item in zip(checkbox_options, resolved_items)
-            if item.get("checked")
-        ]
-        checkbox_element = {
-            "type": "checkboxes",
-            "action_id": "check_select",
-            "options": checkbox_options,
-        }
-        if initial_options:
-            checkbox_element["initial_options"] = initial_options
-
-        blocks.append({
-            "type": "input",
-            "block_id": "check_block",
-            "optional": True,
-            "label": {"type": "plain_text", "text": f"当日確認対象（{selected_user.name}）"},
-            "element": checkbox_element,
-        })
+            basic_options.append(option)
+            if initial_basic_option is None and item.get("checked"):
+                initial_basic_option = option
+        if basic_options:
+            if initial_basic_option is None:
+                initial_basic_option = basic_options[0]
+            blocks.append({
+                "type": "input",
+                "block_id": "basic_block",
+                "label": {"type": "plain_text", "text": f"基本サービス（{selected_user.name}）"},
+                "element": {
+                    "type": "radio_buttons",
+                    "action_id": "basic_select",
+                    "options": basic_options,
+                    "initial_option": initial_basic_option,
+                },
+            })
+        checkbox_options = []
+        initial_options = []
+        for item in addon_items[:10]:
+            option = {
+                "text": {"type": "plain_text", "text": item["label"][:75]},
+                "value": item["key"][:75],
+            }
+            checkbox_options.append(option)
+            if item.get("checked"):
+                initial_options.append(option)
+        if checkbox_options:
+            checkbox_element = {
+                "type": "checkboxes",
+                "action_id": "check_select",
+                "options": checkbox_options,
+            }
+            if initial_options:
+                checkbox_element["initial_options"] = initial_options
+            blocks.append({
+                "type": "input",
+                "block_id": "check_block",
+                "optional": True,
+                "label": {"type": "plain_text", "text": f"加算・諸費用（{selected_user.name}）"},
+                "element": checkbox_element,
+            })
     else:
         blocks.append({
             "type": "section",
