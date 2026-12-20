@@ -4,7 +4,6 @@ from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 from datetime import date as date_cls, date
 
-from django.contrib.auth import get_user_model
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -18,6 +17,8 @@ from dashboard.services.daily_report_modal import (
 )
 
 import logging
+
+from employees.models import Assignment, Staff
 
 logger = logging.getLogger(__name__)
 
@@ -151,29 +152,63 @@ def send_slack_message(office, channel_id, text, blocks=None):
         return False
 
 
-def _get_daily_report_target_users(office, target_date, slack_user_id=None):
-    """日報依頼・モーダル表示の対象利用者を共通条件で取得する。"""
-    qs = UseUser.objects.filter(
-        assignments__date=target_date,
-        assignments__is_daily_reporter=True,
-        monthly_records__office=office,
-        monthly_records__date__year=target_date.year,
-        monthly_records__date__month=target_date.month,
+def _get_scheduled_users_for_day(office, target_date):
+    """当日に予定（schedule_json[日] == '1'）がある利用者を重複なく返す。"""
+    day_key = str(target_date.day)
+    plans = (
+        ServicePlan.objects.filter(
+            monthly_record__office=office,
+            monthly_record__date__year=target_date.year,
+            monthly_record__date__month=target_date.month,
+        )
+        .select_related("user")
+        .order_by("user__id", "id")
     )
 
-    if slack_user_id:
-        user_model = get_user_model()
-        staff = user_model.objects.filter(
-            office=office,
-            slack_user_id=slack_user_id,
-            is_active=True,
-        ).first()
-        if staff is not None:
-            staff_qs = qs.filter(assignments__employee=staff).distinct()
-            if staff_qs.exists():
-                return list(staff_qs)
+    users_by_id = {}
+    for plan in plans:
+        schedule = getattr(plan, "schedule_dict", None)
+        if not isinstance(schedule, dict):
+            schedule = getattr(plan, "schedule_json", None) or {}
+        if schedule.get(day_key) == "1" and plan.user_id and plan.user_id not in users_by_id:
+            users_by_id[plan.user_id] = plan.user
 
-    return list(qs.distinct())
+    return list(users_by_id.values())
+
+
+def _get_daily_report_target_users(office, target_date, slack_user_id=None):
+    """モーダル用の利用者候補を返す。割り当てが無くても当日予定あり利用者を返す。"""
+    scheduled_users = _get_scheduled_users_for_day(office, target_date)
+    if not scheduled_users:
+        return []
+
+    if not slack_user_id:
+        return scheduled_users
+
+    staff = Staff.objects.filter(
+        office=office,
+        slack_user_id=slack_user_id,
+        is_active=True,
+    ).first()
+    if staff is None:
+        return scheduled_users
+
+    assigned_ids = set(
+        Assignment.objects.filter(
+            employee=staff,
+            date=target_date,
+            is_daily_reporter=True,
+            user_id__in=[u.pk for u in scheduled_users],
+        ).values_list("user_id", flat=True)
+    )
+    if not assigned_ids:
+        # 割り当てが無い日（管理者押下など）でも候補を空にしない
+        return scheduled_users
+
+    # 担当ありは先頭に並べつつ、候補自体は予定ベースで維持する
+    assigned = [u for u in scheduled_users if u.pk in assigned_ids]
+    others = [u for u in scheduled_users if u.pk not in assigned_ids]
+    return assigned + others
 
 
 def _get_assigned_users_for_modal(office, target_date, slack_user_id):

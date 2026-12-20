@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from dashboard.models import Office, UseUser
 from dashboard.services.daily_report_modal import get_daily_check_items
-from dashboard.utils import send_slack_message
+from dashboard.utils import send_slack_message, _get_scheduled_users_for_day
 from employees.models import Staff
 
 
@@ -27,6 +27,20 @@ def build_daily_report_schedule_blocks(selected_user, check_lines):
             "text": {"type": "mrkdwn", "text": text},
         }
     ]
+
+
+def _get_admin_mention_targets(office):
+    """割り当てが無い日に催促を送る管理者スタッフ一覧を返す。"""
+    return list(
+        Staff.objects.filter(
+            office=office,
+            is_active=True,
+            can_delete=True,
+        )
+        .exclude(slack_user_id__isnull=True)
+        .exclude(slack_user_id="")
+        .order_by("id")
+    )
 
 
 def get_daily_check_summary(office, target_date, user):
@@ -117,27 +131,51 @@ class Command(BaseCommand):
             raise CommandError("管理者のSlackユーザーIDが重複しています。")
 
         today = timezone.localdate()
+        scheduled_users = _get_scheduled_users_for_day(office, today)
+        if not scheduled_users:
+            self.stdout.write("対象の利用者が存在しない為正常終了")
+            return
+
         report_users = list(
             UseUser.objects.filter(
+                pk__in=[u.pk for u in scheduled_users],
                 assignments__date=today,
                 assignments__is_daily_reporter=True,
-                monthly_records__office=office,
-                monthly_records__date__year=today.year,
-                monthly_records__date__month=today.month,
             ).distinct()
         )
 
-        if not report_users:
-            self.stdout.write("対象の利用者が存在しない為正常終了")
-            return
+        admin_targets = _get_admin_mention_targets(office)
+        admin_mentions = " ".join(f"<@{s.slack_user_id}>" for s in admin_targets) or (
+            " ".join(f"<@{slack_id}>" for slack_id in slack_ids)
+        )
 
         if options["dry_run"]:
             self.stdout.write(
                 self.style.SUCCESS(
                     f"設定確認OK: 事業所ID={office_id}, チャンネル={channel_id}, "
-                    f"管理者={len(slack_ids)}名, 対象利用者={len(report_users)}名"
+                    f"管理者={len(slack_ids)}名, 予定利用者={len(scheduled_users)}名, "
+                    f"割当済={len(report_users)}名"
                 )
             )
+            return
+
+        if not report_users:
+            reminder_text = (
+                f"{admin_mentions}\n"
+                f"{today:%m月%d日} の日報担当割り当てがありません（予定あり: {len(scheduled_users)}名）。"
+                "担当割り当てを確認するか、下のボタンから日報を入力してください。"
+            )
+            _, reminder_blocks = build_daily_report_prompt_blocks(
+                office, channel_id, today, admin_mentions
+            )
+            reminder_blocks[0]["text"]["text"] = reminder_text
+            try:
+                sent = send_slack_message(office, channel_id, reminder_text, blocks=reminder_blocks)
+            except TypeError:
+                sent = send_slack_message(office, channel_id, reminder_text)
+            if not sent:
+                raise CommandError("Slackへの送信に失敗しました。")
+            self.stdout.write(self.style.SUCCESS("担当未割当の催促を送信しました。"))
             return
 
         mentions = " ".join(f"<@{slack_id}>" for slack_id in slack_ids)
