@@ -32,7 +32,6 @@ def build_daily_report_modal(
         "action_id": "user_select",
         "placeholder": {"type": "plain_text", "text": "利用者を選択"},
         "options": options,
-        "dispatch_action_config": {"trigger_actions_on": ["on_selected"]},
     }
     if selected_user is not None:
         user_element["initial_option"] = {
