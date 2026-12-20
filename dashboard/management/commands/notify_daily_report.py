@@ -3,12 +3,82 @@ import re
 from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db.models import QuerySet
 from django.utils import timezone
 
-from dashboard.models import Office, UseUser
+from dashboard.models import Office, UseUser, AddOnService, OfficeAddOnSetting
 from dashboard.utils import send_slack_message
 from diary.models import Entry
 from employees.models import Staff
+
+
+def get_extra_addon_options(office):
+    """予定外加算として追加できる加算・諸費用の選択肢を返す（Slack上限: 100件）。"""
+    settings_qs:QuerySet[OfficeAddOnSetting] = (
+        OfficeAddOnSetting.objects.filter(
+            office=office,
+            is_enabled=True,
+            is_archived=False,
+        )
+        .select_related("addon")
+        .order_by("addon__service_code", "addon__id")
+    )
+    addons = [s.addon for s in settings_qs if s.addon_id]
+    if not addons:
+        addons = list(AddOnService.objects.order_by("service_code", "id")[:100])
+
+    options = []
+    for addon in addons[:100]:
+        prefix = "諸費用" if getattr(addon, "insurance_type", "") == "self_pay" else "加算"
+        label = f"{prefix}: {addon.service_name}"[:75]
+        options.append({
+            "text": {"type": "plain_text", "text": label},
+            "value": str(addon.pk),
+        })
+    return options
+
+
+def _collect_addon_entries_for_day(record, plans, day_key):
+    """実績（all_addons）と予定側（存在する場合）から当日確認対象の加算を収集する。"""
+    collected = {}
+
+    def _register(addon, days):
+        if addon is None:
+            return
+        day_set = {str(d) for d in (days or [])}
+        if day_key not in day_set:
+            return
+        collected[addon.pk] = addon
+
+    # 1. 既存の実績ベース集計（事前流し込み分を含む）
+    for item in (getattr(record, "all_addons", {}) or {}).values():
+        _register(item.get("addon"), item.get("days"))
+
+    # 2. レコード/Plan側に予定ベースの加算属性がある場合のフォールバック
+    for attr in ("schedule_addons", "scheduled_addons", "planned_addons"):
+        raw = getattr(record, attr, None)
+        if isinstance(raw, dict):
+            for item in raw.values():
+                if isinstance(item, dict):
+                    _register(item.get("addon"), item.get("days"))
+
+    for plan in plans:
+        for attr in ("schedule_addons", "scheduled_addons", "addon_schedule_dict"):
+            raw = getattr(plan, attr, None)
+            if isinstance(raw, dict):
+                day_val = raw.get(day_key)
+                if isinstance(day_val, dict):
+                    for addon_id, addon_obj in day_val.items():
+                        if hasattr(addon_obj, "pk"):
+                            collected[addon_obj.pk] = addon_obj
+                        else:
+                            addon = AddOnService.objects.filter(pk=addon_id).first()
+                            if addon:
+                                collected[addon.pk] = addon
+
+    return collected
+
+
 
 
 def build_daily_report_schedule_blocks(selected_user, check_lines):
@@ -52,7 +122,6 @@ def get_daily_check_items(office, target_date, user):
     primary_plan_id = plans[0].pk if plans else None
     items = []
 
-    # 基本サービス（planごと）
     for plan in plans:
         schedule = getattr(plan, "schedule_dict", {}) or {}
         actual = getattr(plan, "actual_dict", {}) or {}
@@ -66,23 +135,12 @@ def get_daily_check_items(office, target_date, user):
                 "kind": "plan",
                 "plan_id": plan.pk,
                 "label": f"基本サービス: {plan.service_name}（{plan.unit}単位）",
-                # 「確認した」ことを残すため、予定のみではONにせず実績済みのみON
                 "checked": is_actual_main,
             })
 
-    # 加算・諸費用（record単位で1回だけ集計し、重複を防ぐ）
-    all_addons = getattr(record, "all_addons", {}) or {}
-    seen_addon_ids = set()
-    for addon_item in all_addons.values():
-        addon = addon_item.get("addon")
-        days = {str(d) for d in (addon_item.get("days") or [])}
-        if not addon or day_key not in days:
-            continue
-        if addon.pk in seen_addon_ids:
-            continue
-        seen_addon_ids.add(addon.pk)
-
-        addon_id_str = str(addon.pk)
+    addon_map = _collect_addon_entries_for_day(record, plans, day_key)
+    for addon_id, addon in addon_map.items():
+        addon_id_str = str(addon_id)
         has_actual_addon = any(
             isinstance((getattr(p, "actual_dict", {}) or {}).get(day_key), dict)
             and addon_id_str in (
@@ -96,10 +154,10 @@ def get_daily_check_items(office, target_date, user):
             else "加算"
         )
         items.append({
-            "key": f"addon:{addon.pk}",
+            "key": f"addon:{addon_id}",
             "kind": "addon",
             "plan_id": primary_plan_id,
-            "addon_id": addon.pk,
+            "addon_id": addon_id,
             "addon_name": addon.service_name,
             "label": f"{label_prefix}: {addon.service_name}",
             "checked": has_actual_addon,
@@ -261,6 +319,21 @@ def build_daily_report_modal(
             "element": body_element,
         },
     ])
+
+    extra_addon_options = get_extra_addon_options(office)
+    if extra_addon_options:
+        blocks.append({
+            "type": "input",
+            "block_id": "extra_addon_block",
+            "optional": True,
+            "label": {"type": "plain_text", "text": "予定外加算・諸費用の追加"},
+            "element": {
+                "type": "multi_static_select",
+                "action_id": "extra_addon_select",
+                "placeholder": {"type": "plain_text", "text": "追加する加算・諸費用を選択"},
+                "options": extra_addon_options,
+            },
+        })
 
     if mood_options:
         blocks.append({
