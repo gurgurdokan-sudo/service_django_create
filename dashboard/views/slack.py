@@ -402,6 +402,13 @@ def _apply_check_answers_to_actual(office, record, target_date, values):
         item["key"]: item for item in check_items if item["kind"] == "addon"
     }
     target_plan_id = plans[0].pk
+    if isinstance(basic_key, str) and basic_key.startswith("plan:"):
+        try:
+            selected_plan_id = int(basic_key.split(":", 1)[1])
+        except ValueError:
+            selected_plan_id = None
+        if selected_plan_id in working_actual:
+            target_plan_id = selected_plan_id
     for key, item in addon_items_by_key.items():
         addon_id_str = str(item["addon_id"])
         checked = key in selected_keys
@@ -409,7 +416,7 @@ def _apply_check_answers_to_actual(office, record, target_date, values):
             day_addon = working_actual[plan.pk][day_key]["addon"]
             if checked and plan.pk == target_plan_id:
                 day_addon[addon_id_str] = item["addon_name"]
-            elif not checked and addon_id_str in day_addon:
+            elif addon_id_str in day_addon:
                 del day_addon[addon_id_str]
                 dirty_plan_ids.add(plan.pk)
         if checked:
@@ -424,6 +431,13 @@ def _apply_check_answers_to_actual(office, record, target_date, values):
         addon: AddOnService
         for addon in addons:
             day_addon[str(addon.pk)] = addon.service_name
+            for plan in plans:
+                if plan.pk == target_plan_id:
+                    continue
+                other_day_addon = working_actual[plan.pk][day_key]["addon"]
+                if str(addon.pk) in other_day_addon:
+                    del other_day_addon[str(addon.pk)]
+                    dirty_plan_ids.add(plan.pk)
         dirty_plan_ids.add(target_plan_id)
 
     for plan_id in dirty_plan_ids:
