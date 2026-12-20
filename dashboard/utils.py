@@ -1,4 +1,5 @@
 import json
+import urllib.request
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 from datetime import date as date_cls, date
@@ -7,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
+
 from dashboard.models import ServicePlan, UseUser, Office
 from dashboard.services.daily_report_modal import (
     get_daily_check_summary,
@@ -16,8 +18,6 @@ from dashboard.services.daily_report_modal import (
 )
 
 import logging
-
-from dashboard.views.slack import _slack_api_post
 
 logger = logging.getLogger(__name__)
 
@@ -248,3 +248,19 @@ def _handle_open_daily_report_modal(payload):
         },
     )
     return HttpResponse("", status=200)
+
+def _slack_api_post(token, method, payload):
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        f"https://slack.com/api/{method}",
+        data=data,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json; charset=utf-8",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=15) as res:
+        body = json.loads(res.read().decode("utf-8"))
+    if not body.get("ok"):
+        raise RuntimeError(f"Slack API {method} failed: {body.get('error')}")
+    return body
