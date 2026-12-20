@@ -1,5 +1,7 @@
 import os
 import boto3
+import tempfile
+from botocore.exceptions import ClientError
 
 from urllib.parse import quote
 from django.http import HttpResponse
@@ -71,7 +73,26 @@ def download_claim_invoice_pdf(request, user_id):
         return HttpResponse("年月の指定が不正です", status=400)
     xlsx_path, filename = get_claim_invoice_path(user, year, month)
 
-    pdf_bytes = convert_xlsx_to_pdf(xlsx_path)
+    temp_path = None
+    try:
+        local_xlsx_path = xlsx_path
+        if not os.path.exists(xlsx_path):
+            if not settings.AWS_STORAGE_BUCKET_NAME:
+                return HttpResponse("請求書ファイルが見つかりません", status=404)
+            with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
+                temp_path = tmp.name
+            try:
+                s3 = boto3.client("s3", region_name=getattr(settings, "AWS_REGION", None))
+                s3.download_file(settings.AWS_STORAGE_BUCKET_NAME, xlsx_path, temp_path)
+            except ClientError as e:
+                if e.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NoSuchBucket"):
+                    return HttpResponse("請求書ファイルが見つかりません", status=404)
+                raise
+            local_xlsx_path = temp_path
+        pdf_bytes = convert_xlsx_to_pdf(local_xlsx_path)
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
     response = HttpResponse(pdf_bytes, content_type="application/pdf")
     response["Content-Disposition"] = (
         f"attachment; filename*=UTF-8''{quote(filename.replace('.xlsx', '.pdf'))}"
