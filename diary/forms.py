@@ -21,7 +21,7 @@ class EntryForm(forms.ModelForm):
         self.office_id = office_id
         # 所属がなければ利用者候補を表示しない。
         self.fields['user'].queryset = (
-            UseUser.objects.filter(monthly_records__office_id=office_id).distinct()
+            UseUser.objects.filter(is_archived=False, monthly_records__office_id=office_id).distinct()
             if office_id else UseUser.objects.none()
         )
         self.fields['user'].required = True

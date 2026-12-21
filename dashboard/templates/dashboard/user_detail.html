@@ -78,7 +78,7 @@
       <div class="action-bar d-none d-md-block">
         <a class="btn btn-primary" href='{% url "dashboard:update" user.id %}'>基本情報を編集</a>
         {% if can_delete %}
-          <a class="btn btn-outline-danger" href='{% url "dashboard:delete" user.id %}'>利用者削除</a>
+          <a class="btn btn-outline-danger" href='{% url "dashboard:delete" user.id %}'>利用者アーカイブ</a>
         {% endif %}
       </div>
     </div>

@@ -277,6 +277,7 @@ def _get_assigned_users_for_modal(office, target_date, slack_user_id):
     ).first()
 
     qs = UseUser.objects.filter(
+        is_archived=False,
         assignments__date=target_date,
         assignments__is_daily_reporter=True,
         monthly_records__office=office,

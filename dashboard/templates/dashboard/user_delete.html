@@ -1,10 +1,11 @@
 {% extends "dashboard/base/base.html" %}
 {% block body %}
 <div class="container">
-  <h1>{{ user.name }}様の消去確認</h1>
+  <h1>{{ user.name }}様のアーカイブ確認</h1>
+  <p>アーカイブすると一覧には表示されなくなりますが、提供票・日報などの記録は残ります。</p>
   <form method="post">
     {% csrf_token %}
-      <button class="btn btn-outline-danger" type="submit">消去</button>
+      <button class="btn btn-outline-danger" type="submit">アーカイブ</button>
       <a class="p-4" href="{% url 'dashboard:user_list' %}">キャンセル</a>
   </form>
 </div>

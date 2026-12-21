@@ -32,6 +32,7 @@ class UseUser(models.Model):
     address = models.CharField(verbose_name='住所', max_length=100, null=True, blank=True)
 
     notes = models.TextField(verbose_name='メモ', blank=True, default="")
+    is_archived = models.BooleanField(verbose_name='アーカイブ済み', default=False)
 
     def __str__(self):
         return self.name

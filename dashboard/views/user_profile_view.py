@@ -55,7 +55,7 @@ def user_list(request):
         .order_by("-limit_start")
     )
     users: QuerySet[UseUser] = (
-        UseUser.objects
+        UseUser.objects.filter(is_archived=False)
         .annotate(
             monthly_record_updated_at=Subquery(monthly_record_update)
         )
@@ -244,8 +244,9 @@ def user_delete(request, user_id):
     ]
 
     if request.method == 'POST':
-        messages.error(request, f'{target.name} 様のデータを削除しました。') 
-        target.delete()
+        target.is_archived = True
+        target.save(update_fields=['is_archived'])
+        messages.success(request, f'{target.name} 様をアーカイブしました。')
         return redirect('dashboard:user_list')
         
     # GET
