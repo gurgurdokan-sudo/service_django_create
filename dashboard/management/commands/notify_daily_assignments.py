@@ -9,6 +9,9 @@ from employees.models import Assignment, Employee
 
 logger = logging.getLogger(__name__)
 
+# 今日は来ない（予定クリア）を表す値
+CLEAR_SCHEDULE_OPTION_VALUE = "__clear_schedule__"
+
 
 class Command(BaseCommand):
     help = "今日の利用予定をSlackに通知する"
@@ -122,7 +125,12 @@ def build_assignment_blocks(target_users, staff_members, target_date, office):
     if target_users and not staff_options:
         raise ValueError("選択可能なスタッフがいません。")
 
-    if len(staff_options) > 100:
+    clear_option = {
+        "text": {"type": "plain_text", "text": "今日は来ない（予定クリア）"},
+        "value": CLEAR_SCHEDULE_OPTION_VALUE,
+    }
+    select_options = [clear_option, *staff_options]
+    if len(select_options) > 100:
         raise ValueError("スタッフの選択肢がSlackの上限を超えています。")
 
     # 当日の既存日報担当を、利用者IDごとにまとめる
@@ -162,7 +170,7 @@ def build_assignment_blocks(target_users, staff_members, target_date, office):
                 "type": "plain_text",
                 "text": "担当スタッフを選択",
             },
-            "options": staff_options,
+            "options": select_options,
         }
 
         # 既存担当がいる場合は選択済みで表示する

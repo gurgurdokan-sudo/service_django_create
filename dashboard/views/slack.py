@@ -22,6 +22,9 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
+from dashboard.management.commands.notify_daily_assignments import (
+    CLEAR_SCHEDULE_OPTION_VALUE,
+)
 from dashboard.management.commands.notify_daily_report import (
     get_daily_check_items,
 )
@@ -94,6 +97,7 @@ def _handle_save_assignments(payload, office, actor, target_date, _action):
         return HttpResponseBadRequest("選択された値が不足しています")
 
     selections = {}
+    clear_user_ids = set()
     try:
         for block_id, action_values in state_values.items():
             if not block_id.startswith("user_"):
@@ -108,7 +112,13 @@ def _handle_save_assignments(payload, office, actor, target_date, _action):
                 return HttpResponseBadRequest("Missing staff selector")
 
             selected_options = select_action.get("selected_options", [])
-            employee_ids = {int(option["value"]) for option in selected_options}
+            selected_values = [option["value"] for option in selected_options]
+            if CLEAR_SCHEDULE_OPTION_VALUE in selected_values:
+                # 今日は来ない：予定をクリアし、担当は付けない
+                clear_user_ids.add(user_id)
+                employee_ids = set()
+            else:
+                employee_ids = {int(value) for value in selected_values}
             if any(employee_id <= 0 for employee_id in employee_ids):
                 return HttpResponseBadRequest("Invalid staff selection")
 
@@ -139,6 +149,23 @@ def _handle_save_assignments(payload, office, actor, target_date, _action):
     user_names = []
     try:
         with transaction.atomic():
+            if clear_user_ids:
+                day_str = str(target_date.day)
+                plans = ServicePlan.objects.select_related("monthly_record").filter(
+                    monthly_record__office=office,
+                    user_id__in=clear_user_ids,
+                    year=target_date.year,
+                    month=target_date.month,
+                )
+                for plan in plans:
+                    # 確定済み月の予定はクリアしない
+                    if _is_monthly_record_confirmed(plan.monthly_record):
+                        continue
+                    schedule = dict(plan.schedule_json or {})
+                    if day_str in schedule:
+                        schedule.pop(day_str)
+                        plan.schedule_json = schedule
+                        plan.save(update_fields=["schedule_json"])
             for user_id, selected_employee_ids in selections.items():
                 # 選択から外されたスタッフの日報担当フラグを解除
                 Assignment.objects.filter(
