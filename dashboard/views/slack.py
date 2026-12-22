@@ -136,7 +136,7 @@ def _handle_save_assignments(payload, office, actor, target_date, _action):
         if valid_employee_ids != employee_ids:
             return HttpResponseForbidden("Invalid staff selection")
 
-    user_name = None
+    user_names = []
     try:
         with transaction.atomic():
             for user_id, selected_employee_ids in selections.items():
@@ -158,7 +158,8 @@ def _handle_save_assignments(payload, office, actor, target_date, _action):
                         date=target_date,
                         defaults={"is_daily_reporter": True},
                     )
-                    user_name = UseUser.objects.get(pk=user_id).name
+                if selected_employee_ids:
+                    user_names.append(UseUser.objects.get(pk=user_id).name)
 
     except (TypeError, ValueError):
         logger.exception("Failed to save Slack assignment")
@@ -167,7 +168,7 @@ def _handle_save_assignments(payload, office, actor, target_date, _action):
     send_slack_message(
         office,
         office._slack_channel,
-        f"{target_date:%m月%d日} の日報担当を保存しました.登録者={actor} 利用者={user_name or None}",
+        f"{target_date:%m月%d日} の日報担当を保存しました.登録者={actor} 利用者={'、'.join(user_names) or None}",
     )
 
     return HttpResponse(status=200)
