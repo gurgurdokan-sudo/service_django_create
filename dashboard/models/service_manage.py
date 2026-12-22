@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 from django.core.exceptions import ValidationError
 from datetime import datetime, date
 from .const import LEVEL_CHOICES, SERVICE_TYPE_CHOICES, SERVICE_TYPE_CODE
@@ -66,6 +67,13 @@ class ServiceMonthlyRecord(models.Model):
                 addon_summary[code]["days"].extend(item["days"])
 
         return addon_summary
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        if update_fields:
+            # auto_now only fires when updated_at is in update_fields.
+            kwargs["update_fields"] = list(dict.fromkeys([*update_fields, "updated_at"]))
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f'{self.user} - {self.date.strftime("%Y-%m")}'
@@ -352,6 +360,15 @@ class ServicePlan(models.Model):
             self.service_code = service.service_code
             self.unit = service.unit
             self.save()
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.monthly_record_id:
+            # User list is ordered by monthly record updated_at (asc),
+            # so touching a plan moves that user to the bottom.
+            ServiceMonthlyRecord.objects.filter(pk=self.monthly_record_id).update(
+                updated_at=timezone.now()
+            )
 
     def __str__(self):
         return f"{self.user.name} - {self.year}年{self.month}月 - {self.service_name} - {self.care_level}"
