@@ -3,7 +3,7 @@ import { ExternalLink, MapPin, Phone } from 'lucide-react';
 
 const PENDING_LABEL = '公開前確認中（正式公開時に記載します）';
 
-export function OfficeInfoSection({ onNavigate, officeInfo }) {
+export function OfficeInfoSection({ onNavigate, officeInfo = {} }) {
   const OFFICE_INFO = officeInfo;
   const fullAddress =
     [OFFICE_INFO.postalCode, OFFICE_INFO.address]

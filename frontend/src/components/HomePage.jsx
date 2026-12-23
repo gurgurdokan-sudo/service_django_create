@@ -66,7 +66,7 @@ export function HomePage({ publicSiteData }) {
                 <PhotoSlider onNavigate={handleSelectSection} />
               )}
               {activeSection === 'office' && (
-                <OfficeInfoSection onNavigate={handleSelectSection} officeInfo={publicSiteData.officeInfo}/>
+                <OfficeInfoSection onNavigate={handleSelectSection} officeInfo={publicSiteData?.officeInfo}/>
               )}
               {activeSection === 'recruit' && (
                 <RecruitmentSection onNavigate={handleSelectSection} />
