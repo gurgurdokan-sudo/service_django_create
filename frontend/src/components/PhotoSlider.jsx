@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PUBLIC_PHOTOS } from '../data/facilityData.js';
 import { ChevronLeft, ChevronRight, Pause, Play, ShieldCheck } from 'lucide-react';
 import { ImageWithFallback } from './ImageWithFallback';
 
@@ -16,6 +17,16 @@ import { ImageWithFallback } from './ImageWithFallback';
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 const PUBLIC_ENTRIES_URL = `${API_BASE}/diary/api/public_entries/`;
 const MAX_DISPLAY_ITEMS = 8;
+const SAMPLE_ENTRIES = PUBLIC_PHOTOS
+.filter((photo) => photo.isPublished && photo.src)
+.slice(0, MAX_DISPLAY_ITEMS)
+.map((photo) => ({
+id: 'sample-' + photo.id,
+date: null,
+title: photo.title,
+body: photo.caption,
+image_url: photo.src,
+}));
 
 function formatDate(isoDate) {
   if (!isoDate) return '';
@@ -45,7 +56,7 @@ export function PhotoSlider({ onNavigate }) {
           const withImages = data
             .filter((item) => Boolean(item?.image_url))
             .slice(0, MAX_DISPLAY_ITEMS);
-          setEntries(withImages);
+          setEntries(data.length===0?SAMPLE_ENTRIES:withImages);
           setCurrentIndex(0);
         } else {
           setEntries([]);
