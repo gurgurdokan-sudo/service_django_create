@@ -10,7 +10,7 @@
   <div class="report-header">
     <div class="report-date-wrap">
       <span class="report-date">{{ entry.date|date:"Y年n月j日" }}（{{ entry.date|date:"D" }}）</span>
-      {% if entry.get_mood_display %}
+      {% if entry.user and entry.get_mood_display %}
         <span class="mood-badge mood-{{ entry.mood }}">{{ entry.get_mood_display }}</span>
       {% endif %}
     </div>

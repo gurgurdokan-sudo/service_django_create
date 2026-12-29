@@ -14,11 +14,11 @@
 {% for entry in entry_list %}
   <div class="card{% if entry.image %} card-with-thumb{% endif %}">
     <div class="card-text">
-      <p class="meta">{{ entry.date|date:"Y年n月j日（D）" }}　{{ entry.get_mood_display }}</p>
+      <p class="meta">{{ entry.date|date:"Y年n月j日（D）" }}　{% if entry.user %}{{ entry.get_mood_display }}{% endif %}</p>
       <h2 style="font-size:1.15rem;margin:4px 0;">
         <a href="{% url 'diary:detail' entry.pk %}" style="color:var(--primary);text-decoration:none;">{{ entry.title }}</a>
       </h2>
-      <p><label>利用者： </label><span>{{ entry.user.name }}</span></p>
+      {% if entry.user %}<p><label>利用者： </label><span>{{ entry.user.name }}</span></p>{% endif %}
     </div>
     {% if entry.image %}
       <a href="{% url 'diary:detail' entry.pk %}" class="card-thumb">
