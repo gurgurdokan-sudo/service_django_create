@@ -38,7 +38,7 @@
   </div>
 
   {% if is_admin %}
-<form method="get" class="mb-3">
+<form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="switch_office" value="1">
   <label class="form-label fw-bold" for="office-select">事務所</label>
   <select id="office-select" name="office_id" class="form-select" onchange="this.form.submit()" required>
     <option value="" {% if not office %}selected{% endif %}>事務所を選択してください</option>
@@ -71,7 +71,7 @@
     </div>
     <div class="card-body p-0">
       <form method="post" class="m-0">
-        {% csrf_token %}<input type="hidden" name="office_id" value="{{ office.pk }}">
+        {% csrf_token %}
         <input type="hidden" name="action" value="save_addon_settings">
 
         <div class="table-responsive">
