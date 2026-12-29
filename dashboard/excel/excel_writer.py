@@ -41,7 +41,7 @@ def create_service_sheet(context):
         _save_workbook(wb, user, year, month)
 
         # 後処理
-        _record_model_update(user, year, month, res)
+        _record_model_update(user, year, month, res, office)
     except Exception as e:
         logger.error(f"サービス提供表の作成中にエラーが発生しました: {e}")
         raise
@@ -67,12 +67,13 @@ def _save_workbook(wb, user, year, month):
         upload_service_sheet_to_s3(key, file_bytes)
 
 
-def _record_model_update(user, year, month, res):
+def _record_model_update(user, year, month, res, office):
     """ServiceMonthlyRecordに計算結果を反映する"""
     target_date = date(year, month, 1)
 
     record, _ = ServiceMonthlyRecord.objects.get_or_create(
         user=user,
+        office=office,
         date=target_date
     )
 

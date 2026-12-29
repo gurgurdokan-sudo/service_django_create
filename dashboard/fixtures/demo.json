@@ -945,16 +945,16 @@
       "monthly_record": 9004,
       "year": 2026,
       "month": 12,
-      "start_time": "09:00",
-      "end_time": "15:00",
+      "start_time": "10:00:00",
+      "end_time": "16:00:00",
       "schedule_json": {
-        "1": "1",
-        "8": "1",
-        "15": "1",
-        "22": "1"
+        "2": "1",
+        "9": "1",
+        "16": "1",
+        "23": "1"
       },
       "actual_json": {
-        "1": {
+        "2": {
           "main": "1",
           "addon": {
             "9002": {
@@ -974,7 +974,7 @@
             }
           }
         },
-        "8": {
+        "9": {
           "main": "1",
           "addon": {
             "9002": {
@@ -994,7 +994,7 @@
             }
           }
         },
-        "15": {
+        "16": {
           "main": "1",
           "addon": {
             "9002": {
@@ -1173,7 +1173,7 @@
     "model": "dashboard.serviceplan",
     "pk": 9006,
     "fields": {
-      "user": 9005,
+      "user": 9006,
       "monthly_record": 9006,
       "year": 2026,
       "month": 12,
@@ -1250,10 +1250,10 @@
       "service_name": "デモ基本サービスB",
       "service_code": "1000",
       "unit": 520,
-      "care_level": "要介護2",
+      "care_level": "要介護3",
       "start_day": 1,
       "end_day": null,
-      "cert": 9005,
+      "cert": 9006,
       "service_type_code": 79
     }
   },
