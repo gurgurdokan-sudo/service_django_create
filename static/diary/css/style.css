@@ -216,3 +216,9 @@ body { display: flex; align-items: flex-start; }
   #sidebar { width: 50px; }
   #sidebar:hover { width: 50px; }
 }
+
+/* diary list thumbnails at all widths */
+.card-thumb img { width: 160px; max-height: 160px; object-fit: cover; }
+@media (max-width: 640px) {
+  .card-thumb img { width: 96px; max-height: 96px; }
+}
