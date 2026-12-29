@@ -30,3 +30,4 @@ urlpatterns = [
     path('diary/',include('diary.urls')),
     path('employees/',include('employees.urls')),
 ]
+handler403 = 'app.views.handler403'

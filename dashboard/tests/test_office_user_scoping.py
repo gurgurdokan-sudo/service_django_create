@@ -103,3 +103,21 @@ class DiaryOfficeScopingTest(TestCase):
         data2 = json.loads(public_entries(rf.get('/diary/api/public_entries/', {'office': '9002'})).render().content)
         titles2 = [e.get('title') for e in data2]
         self.assertIn('デモ日報B', titles2)
+
+class DiaryDeleteAnd403Test(TestCase):
+    fixtures = ['demo']
+    def test_delete_demo_entry_and_403_page(self):
+        from django.test import Client, RequestFactory, override_settings
+        from employees.models import Staff
+        from diary.models import Entry
+        from app.views import handler403
+        req = RequestFactory().get('/x/'); from django.contrib.auth.models import AnonymousUser; req.user = AnonymousUser(); resp = handler403(req)
+        self.assertEqual(resp.status_code, 403)
+        staff = Staff.objects.get(username='demo_admin_a')
+        staff.can_delete = True; staff.save()
+        c = Client(); c.force_login(staff)
+        r = c.get('/diary/entry/9001/delete/')
+        print('DELETE GET', r.status_code)
+        r = c.post('/diary/entry/9001/delete/')
+        print('DELETE POST', r.status_code, Entry.objects.filter(pk=9001).exists())
+        self.assertFalse(Entry.objects.filter(pk=9001).exists())

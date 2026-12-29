@@ -9,3 +9,7 @@ def csrf_failure(request, reason=''):
         from urllib.parse import quote
         url += '?next=' + quote(next_url)
     return redirect(url)
+
+def handler403(request, exception=None):
+    from django.shortcuts import render
+    return render(request, '404.html', status=403)
