@@ -308,7 +308,7 @@ def _get_assigned_users_for_modal(office, target_date, slack_user_id):
         is_archived=False,
         assignments__date=target_date,
         assignments__is_daily_reporter=True,
-        monthly_records__office=office,
+        monthly_records__office=office, office_users__office=office, office_users__is_archived=False,
         monthly_records__date__year=target_date.year,
         monthly_records__date__month=target_date.month,
     )
@@ -560,7 +560,7 @@ def _handle_daily_report_submission(payload):
     use_user:UseUser = get_object_or_404(
         UseUser.objects.filter(
             pk=int(user_opt["value"]),
-            monthly_records__office=office,
+            monthly_records__office=office, office_users__office=office, office_users__is_archived=False,
             monthly_records__date__year=target_date.year,
             monthly_records__date__month=target_date.month,
         ).distinct()

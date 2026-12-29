@@ -14,3 +14,4 @@ from .master import (
         Office,
         OfficeAddOnSetting
     )
+from .office_user import OfficeUser

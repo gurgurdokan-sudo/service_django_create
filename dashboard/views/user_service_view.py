@@ -9,6 +9,7 @@ from django.contrib import messages
 from django.urls import reverse
 
 from dashboard.context_processors import get_office
+from dashboard.services.office_scope import get_scoped_user_or_404
 from dashboard.utils import BreadcrumbUtil
 from dashboard.models import (
     UseUser,
@@ -228,7 +229,7 @@ def user_service(request,user_id):
     dis_year = int(request.GET.get('year', now.year))
     dis_month = int(request.GET.get('month', now.month))
     from_list = request.GET.getlist('from_list') or 0
-    user = UseUser.objects.get(id=user_id)
+    user = get_scoped_user_or_404(request, user_id, include_archived=True)
 
 # ケアマネジャーor認定情報更新が必要 利用者一覧画面にリダイレクトする
     if not user.care_manager or user.care_level == '認定情報更新が必要':
@@ -267,7 +268,7 @@ def prev_month_plan(request, user_id):
         return redirect(
             f'{url}?year={year}&month={prev_month}'
             )
-    if _is_future_month_not_pa(UseUser.objects.get(id=user_id),year,prev_month,prev=True):
+    if _is_future_month_not_pa(get_scoped_user_or_404(request, user_id, include_archived=True),year,prev_month,prev=True):
         url = reverse('dashboard:public_assistance_create', args=[user_id] )
         return redirect(
             f'{url}?year={year}&month={prev_month}'
@@ -278,7 +279,7 @@ def prev_month_plan(request, user_id):
 
 #予定通り
 def service_act(request, user_id):
-    user = get_object_or_404(UseUser, id=user_id)
+    user = get_scoped_user_or_404(request, user_id, include_archived=True)
     now = timezone.now()
     year = int(request.GET.get("year", now.year))
     month = int(request.GET.get("month", now.month))

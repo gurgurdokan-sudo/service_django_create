@@ -11,6 +11,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from dashboard.services.addon_patterns import build_service_addon_record
+from dashboard.services.office_scope import user_in_office
 from dashboard.models import (
     AddOnService,
     OfficeAddOnSetting,
@@ -358,6 +359,8 @@ def create_plan(request, user_id):
         return _error("ログインユーザーの事業所が設定されていません", 400)
 
     target_user = get_object_or_404(UseUser, id=user_id)
+    if not user_in_office(request, target_user.id):
+        return _error("利用者が見つかりません", 404)
 
     master_id = _parse_int(request.data.get("selected_service"), 1)
     year = _parse_int(request.data.get("year"), 2000, 2100)
@@ -388,7 +391,7 @@ def create_plan(request, user_id):
     with transaction.atomic():
         monthly_record: ServiceMonthlyRecord
         monthly_record, _ = ServiceMonthlyRecord.objects.select_for_update().get_or_create(
-            user=target_user, date=date(year, month, 1), defaults={"office": office},
+            office=office, user=target_user, date=date(year, month, 1),
         )
         if monthly_record.confirmed:
             return _error("確定済みのためプランを追加できません", 409)

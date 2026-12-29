@@ -9,7 +9,10 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 
 from dashboard.forms import UserForm, PublicAssistanceForm
-from dashboard.models import(
+from dashboard.services.office_scope import get_scoped_user_or_404, scoped_users
+from dashboard.context_processors import get_office
+from dashboard.models import (
+    OfficeUser,
                                 UseUser,
                                 CareManager,
                                 PublicAssistance,
@@ -55,7 +58,7 @@ def user_list(request):
         .order_by("-limit_start")
     )
     users: QuerySet[UseUser] = (
-        UseUser.objects.filter(is_archived=False)
+        scoped_users(request)
         .annotate(
             monthly_record_updated_at=Subquery(monthly_record_update)
         )
@@ -133,7 +136,14 @@ def user_create(request, cm_id):
         if form.is_valid():
             user:UseUser = form.save(commit=False)
             user.care_manager_id = cm_id
-            user.save()
+            existing = UseUser.objects.filter(insured_number=user.insured_number).exclude(insured_number='').first() if user.insured_number else None
+            if existing is not None:
+                user = existing
+            else:
+                user.save()
+            _office = get_office(request)
+            if _office is not None:
+                OfficeUser.objects.update_or_create(office=_office, user=user, defaults={'is_archived': False})
             return redirect('dashboard:certificate_create',user_id=user.id) # 認定情報作成画面へ遷移
     else: form = UserForm(initial={'benefit_rate':0.9})
     return render(request,'dashboard/new_user_form.html', {
@@ -145,7 +155,7 @@ def user_create(request, cm_id):
 
 #生活保護情報4
 def public_assistance_create(request,user_id):
-    user = get_object_or_404(UseUser,id = user_id)
+    user = get_scoped_user_or_404(request, user_id, include_archived=True)
     latest_pa:PublicAssistance = PublicAssistance.objects.filter(user= user,is_active = True).first()
     q_year = request.POST.get("year") or request.GET.get("year")
     q_month = request.POST.get("month") or request.GET.get("month")
@@ -205,7 +215,7 @@ def public_assistance_create(request,user_id):
     })
 
 def public_assistance_edit(request, user_id, public_assistance_id):
-    user = get_object_or_404(UseUser,id = user_id)
+    user = get_scoped_user_or_404(request, user_id, include_archived=True)
     public_assistance = get_object_or_404(PublicAssistance,id = public_assistance_id)
     crumbs = [
         # ("利用者一覧", "dashboard:user_list"),
@@ -235,7 +245,7 @@ def public_assistance_edit(request, user_id, public_assistance_id):
 #消去
 @delete_permission_required
 def user_delete(request, user_id):
-    target = get_object_or_404(UseUser, id=user_id)
+    target = get_scoped_user_or_404(request, user_id, include_archived=True)
     
     crumbs = [
         # ("利用者一覧", "dashboard:user_list"),
@@ -244,8 +254,10 @@ def user_delete(request, user_id):
     ]
 
     if request.method == 'POST':
-        target.is_archived = True
-        target.save(update_fields=['is_archived'])
+        _office = get_office(request)
+        OfficeUser.objects.update_or_create(office=_office, user=target, defaults={'is_archived': True}) if _office is not None else None
+        target.is_archived = True if _office is None else target.is_archived
+        target.save(update_fields=['is_archived']) if get_office(request) is None else None
         messages.success(request, f'{target.name} 様をアーカイブしました。')
         return redirect('dashboard:user_list')
         
@@ -257,7 +269,7 @@ def user_delete(request, user_id):
 
 # 更新
 def user_update(request, user_id):
-    user = get_object_or_404(UseUser, id=user_id)
+    user = get_scoped_user_or_404(request, user_id, include_archived=True)
     crumbs = [
         # ("利用者一覧", "dashboard:user_list"),
         (f"{user.name} 様 詳細", "dashboard:detail", [user.id]),
@@ -286,10 +298,7 @@ def user_update(request, user_id):
 #詳細（JSのbutton遷移で消去
 def user_detail(request, user_id):
     # 履歴もまとめて取得
-    user:UseUser = get_object_or_404(
-        UseUser.objects.prefetch_related('certificates', 'public_assistance'),
-        id=user_id
-    )
+    user:UseUser = get_object_or_404(scoped_users(request, include_archived=True).prefetch_related('certificates', 'public_assistance'), id=user_id)
     certificates:QuerySet[Certificate] = user.certificates.order_by("-is_active","-limit_start")[:5]
     public_assistance:QuerySet[PublicAssistance] = user.public_assistance.order_by("-is_active","-end_date")[:5]
 

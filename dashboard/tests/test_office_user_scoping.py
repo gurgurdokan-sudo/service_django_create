@@ -1,0 +1,81 @@
+from datetime import date
+
+from django.test import RequestFactory, TestCase
+
+from dashboard.models import Office, OfficeUser, ServiceMonthlyRecord, UseUser
+from dashboard.services.office_scope import scoped_users
+from employees.models import Staff
+from .base import BaseTestCase
+
+
+class OfficeUserScopingTest(BaseTestCase):
+    def setUp(self):
+        self.office_b = Office.objects.create(name='事業所B', office_number=999999999, service_type_code=79, municipality=self.municipality)
+        self.shared = self.user1
+        self.only_b = UseUser.objects.create(name='Bのみ利用者', insured_number='1111111111', care_manager=self.care_manager, date_of_birth=date(1940,1,1))
+        OfficeUser.objects.create(office=self.office, user=self.shared)
+        OfficeUser.objects.create(office=self.office_b, user=self.shared)
+        OfficeUser.objects.create(office=self.office_b, user=self.only_b)
+        self.staff_a = Staff.objects.create_user(username='staff_a_test', password='x', office=self.office)
+        self.staff_b = Staff.objects.create_user(username='staff_b_test', password='x', office=self.office_b)
+
+    def _request(self, staff):
+        req = RequestFactory().get('/')
+        req.user = staff
+        return req
+
+    def test_same_user_records_two_offices_same_month(self):
+        ServiceMonthlyRecord.objects.create(office=self.office_b, user=self.shared, date=self.record.date)
+        self.assertEqual(ServiceMonthlyRecord.objects.filter(user=self.shared, date=self.record.date).count(), 2)
+
+    def test_user_list_scoping(self):
+        ids_a = set(scoped_users(self._request(self.staff_a)).values_list('id', flat=True))
+        ids_b = set(scoped_users(self._request(self.staff_b)).values_list('id', flat=True))
+        self.assertIn(self.shared.id, ids_a); self.assertIn(self.shared.id, ids_b)
+        self.assertNotIn(self.only_b.id, ids_a); self.assertIn(self.only_b.id, ids_b)
+
+    def test_archive_one_office_not_other(self):
+        link_a = OfficeUser.objects.get(office=self.office, user=self.shared)
+        link_a.is_archived = True; link_a.save()
+        self.assertNotIn(self.shared.id, set(scoped_users(self._request(self.staff_a)).values_list('id', flat=True)))
+        self.assertIn(self.shared.id, set(scoped_users(self._request(self.staff_b)).values_list('id', flat=True)))
+
+
+class DemoFixtureTest(TestCase):
+    fixtures = ['demo']
+
+    def test_demo_fixture_loads(self):
+        from dashboard.models import Certificate, OfficeMonthlyBilling, PublicAssistance, ServicePlan
+        self.assertEqual(Office.objects.filter(pk__in=[9001, 9002]).count(), 2)
+        self.assertTrue(OfficeUser.objects.filter(user_id=9001).count() >= 2)
+        self.assertTrue(UseUser.objects.filter(pk__gte=9001).count() >= 6)
+        self.assertTrue(Certificate.objects.filter(pk__gte=9001).exists())
+        self.assertTrue(PublicAssistance.objects.filter(pk__gte=9001).exists())
+        self.assertTrue(ServiceMonthlyRecord.objects.filter(pk__gte=9001).exists())
+        self.assertTrue(ServicePlan.objects.filter(pk__gte=9001).exists())
+        self.assertTrue(OfficeMonthlyBilling.objects.filter(pk__gte=9001).exists())
+        staff = Staff.objects.get(username='demo_admin_a')
+        self.assertFalse(staff.is_superuser); self.assertFalse(staff.can_delete)
+        self.assertTrue(staff.check_password('demo1234'))
+        self.assertEqual(Staff.objects.filter(office_id=9001).count(), 2)
+        self.assertEqual(Staff.objects.filter(office_id=9002).count(), 2)
+
+
+class DemoFixtureTest(TestCase):
+    fixtures = ['demo']
+
+    def test_demo_fixture_loads(self):
+        from dashboard.models import Certificate, OfficeMonthlyBilling, PublicAssistance, ServicePlan
+        self.assertEqual(Office.objects.filter(pk__in=[9001, 9002]).count(), 2)
+        self.assertTrue(OfficeUser.objects.filter(user_id=9001).count() >= 2)
+        self.assertTrue(UseUser.objects.filter(pk__gte=9001).count() >= 6)
+        self.assertTrue(Certificate.objects.filter(pk__gte=9001).exists())
+        self.assertTrue(PublicAssistance.objects.filter(pk__gte=9001).exists())
+        self.assertTrue(ServiceMonthlyRecord.objects.filter(pk__gte=9001).exists())
+        self.assertTrue(ServicePlan.objects.filter(pk__gte=9001).exists())
+        self.assertTrue(OfficeMonthlyBilling.objects.filter(pk__gte=9001).exists())
+        staff = Staff.objects.get(username='demo_admin_a')
+        self.assertFalse(staff.is_superuser); self.assertFalse(staff.can_delete)
+        self.assertTrue(staff.check_password('demo1234'))
+        self.assertEqual(Staff.objects.filter(office_id=9001).count(), 2)
+        self.assertEqual(Staff.objects.filter(office_id=9002).count(), 2)

@@ -38,7 +38,7 @@ class ServiceMonthlyRecord(models.Model):
 
     class Meta:
         verbose_name_plural = "利用者-月間提供表"
-        unique_together = ('user', 'date')  # その月のサービス提供票は1件のみ
+        unique_together = ('office', 'user', 'date')  # その月のサービス提供票は1件のみ
 
     office = models.ForeignKey('Office', on_delete=models.PROTECT, verbose_name='サービス提供の事業所')
     user = models.ForeignKey('UseUser', on_delete=models.CASCADE, related_name="monthly_records")

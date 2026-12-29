@@ -1,0 +1,1740 @@
+[
+  {
+    "model": "dashboard.municipality",
+    "pk": 9001,
+    "fields": {
+      "municipality_code": "",
+      "prefecture": null,
+      "name": "デモ市",
+      "area_grade": 0
+    }
+  },
+  {
+    "model": "dashboard.servicemaster",
+    "pk": 9001,
+    "fields": {
+      "care_level": "要介護1",
+      "stay_time_category": "3-4",
+      "service_code": "1000",
+      "service_name": "デモ基本サービス",
+      "unit": 500,
+      "description": "2026-03-01",
+      "service_type_code": "78",
+      "valid_from": null
+    }
+  },
+  {
+    "model": "dashboard.servicemaster",
+    "pk": 9002,
+    "fields": {
+      "care_level": "要介護1",
+      "stay_time_category": "3-4",
+      "service_code": "1000",
+      "service_name": "デモ基本サービスB",
+      "unit": 520,
+      "description": "2026-03-01",
+      "service_type_code": "79",
+      "valid_from": null
+    }
+  },
+  {
+    "model": "dashboard.addonservice",
+    "pk": 9001,
+    "fields": {
+      "service_type_code": "78",
+      "service_code": "6107",
+      "type": "fixed",
+      "unit": 100,
+      "rate": null,
+      "service_name": "デモ処遇改善加算",
+      "price": null,
+      "category": "treatment",
+      "is_tax": false,
+      "insurance_type": "care",
+      "apply_unit": "daily",
+      "medical_deduction": false,
+      "valid_from": null
+    }
+  },
+  {
+    "model": "dashboard.addonservice",
+    "pk": 9002,
+    "fields": {
+      "service_type_code": "79",
+      "service_code": "6107",
+      "type": "fixed",
+      "unit": 110,
+      "rate": null,
+      "service_name": "デモ処遇改善加算B",
+      "price": null,
+      "category": "treatment",
+      "is_tax": false,
+      "insurance_type": "care",
+      "apply_unit": "daily",
+      "medical_deduction": false,
+      "valid_from": null
+    }
+  },
+  {
+    "model": "dashboard.office",
+    "pk": 9001,
+    "fields": {
+      "name": "デモ事業所A",
+      "office_number": 900000001,
+      "municipality": 9001,
+      "default_service": 9001,
+      "service_type_code": 78,
+      "_phone": null,
+      "_postal_code": null,
+      "_address": null,
+      "_bank_account": null,
+      "_slack_bot_token": "",
+      "_slack_app_token": "",
+      "_slack_channel": ""
+    }
+  },
+  {
+    "model": "dashboard.office",
+    "pk": 9002,
+    "fields": {
+      "name": "デモ事業所B",
+      "office_number": 900000002,
+      "municipality": 9001,
+      "default_service": 9002,
+      "service_type_code": 79,
+      "_phone": null,
+      "_postal_code": null,
+      "_address": null,
+      "_bank_account": null,
+      "_slack_bot_token": "",
+      "_slack_app_token": "",
+      "_slack_channel": ""
+    }
+  },
+  {
+    "model": "dashboard.officeaddonsetting",
+    "pk": 9001,
+    "fields": {
+      "office": 9001,
+      "addon": 9001,
+      "is_enabled": true,
+      "is_archived": false,
+      "price_override": null
+    }
+  },
+  {
+    "model": "dashboard.officeaddonsetting",
+    "pk": 9002,
+    "fields": {
+      "office": 9002,
+      "addon": 9002,
+      "is_enabled": true,
+      "is_archived": false,
+      "price_override": null
+    }
+  },
+  {
+    "model": "employees.staff",
+    "pk": 9001,
+    "fields": {
+      "password": "pbkdf2_sha256$1500000$vTa8HX55iA2I7tdeezRyDD$/+m20QiuV+LapovCuj86XhbGW0u7QmOhn3Rt1awTbcQ=",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "demo_admin_a",
+      "first_name": "管理者A",
+      "last_name": "デモ",
+      "email": "demo_a@example.com",
+      "is_staff": true,
+      "is_active": true,
+      "date_joined": "2026-12-29 16:19:29.841872+00:00",
+      "slack_user_id": "",
+      "office": 9001,
+      "name_kana": "",
+      "tel": "",
+      "can_delete": false
+    }
+  },
+  {
+    "model": "employees.staff",
+    "pk": 9002,
+    "fields": {
+      "password": "pbkdf2_sha256$1500000$vTa8HX55iA2I7tdeezRyDD$/+m20QiuV+LapovCuj86XhbGW0u7QmOhn3Rt1awTbcQ=",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "demo_staff_a",
+      "first_name": "職員A",
+      "last_name": "デモ",
+      "email": "demo_staff_a@example.com",
+      "is_staff": true,
+      "is_active": true,
+      "date_joined": "2026-12-29 16:19:29.841907+00:00",
+      "slack_user_id": "",
+      "office": 9001,
+      "name_kana": "",
+      "tel": "",
+      "can_delete": false
+    }
+  },
+  {
+    "model": "employees.staff",
+    "pk": 9003,
+    "fields": {
+      "password": "pbkdf2_sha256$1500000$vTa8HX55iA2I7tdeezRyDD$/+m20QiuV+LapovCuj86XhbGW0u7QmOhn3Rt1awTbcQ=",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "demo_admin_b",
+      "first_name": "管理者B",
+      "last_name": "デモ",
+      "email": "demo_b@example.com",
+      "is_staff": true,
+      "is_active": true,
+      "date_joined": "2026-12-29 16:19:29.841922+00:00",
+      "slack_user_id": "",
+      "office": 9002,
+      "name_kana": "",
+      "tel": "",
+      "can_delete": false
+    }
+  },
+  {
+    "model": "employees.staff",
+    "pk": 9004,
+    "fields": {
+      "password": "pbkdf2_sha256$1500000$vTa8HX55iA2I7tdeezRyDD$/+m20QiuV+LapovCuj86XhbGW0u7QmOhn3Rt1awTbcQ=",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "demo_staff_b",
+      "first_name": "職員B",
+      "last_name": "デモ",
+      "email": "demo_staff_b@example.com",
+      "is_staff": true,
+      "is_active": true,
+      "date_joined": "2026-12-29 16:19:29.841935+00:00",
+      "slack_user_id": "",
+      "office": 9002,
+      "name_kana": "",
+      "tel": "",
+      "can_delete": false
+    }
+  },
+  {
+    "model": "dashboard.caremanager",
+    "pk": 9001,
+    "fields": {
+      "name": "デモケアマネ1",
+      "care_manager_number": null,
+      "staff": null,
+      "office_name": "デモ居宅介護支援事業所",
+      "care_management_office_number": "",
+      "tel": null,
+      "fax": null
+    }
+  },
+  {
+    "model": "dashboard.caremanager",
+    "pk": 9002,
+    "fields": {
+      "name": "デモケアマネ2",
+      "care_manager_number": null,
+      "staff": null,
+      "office_name": "デモ居宅介護支援事業所",
+      "care_management_office_number": "",
+      "tel": null,
+      "fax": null
+    }
+  },
+  {
+    "model": "dashboard.useuser",
+    "pk": 9001,
+    "fields": {
+      "care_manager": 9001,
+      "name": "山田 花子",
+      "name_kana": "",
+      "insured_number": "9999999901",
+      "date_of_birth": "1940-01-01",
+      "gender": "female",
+      "phone": null,
+      "postal_code": null,
+      "address": null,
+      "notes": "",
+      "is_archived": false
+    }
+  },
+  {
+    "model": "dashboard.useuser",
+    "pk": 9002,
+    "fields": {
+      "care_manager": 9002,
+      "name": "佐藤 一郎",
+      "name_kana": "",
+      "insured_number": "9999999902",
+      "date_of_birth": "1940-01-01",
+      "gender": "male",
+      "phone": null,
+      "postal_code": null,
+      "address": null,
+      "notes": "",
+      "is_archived": false
+    }
+  },
+  {
+    "model": "dashboard.useuser",
+    "pk": 9003,
+    "fields": {
+      "care_manager": 9001,
+      "name": "鈴木 次郎",
+      "name_kana": "",
+      "insured_number": "9999999903",
+      "date_of_birth": "1940-01-01",
+      "gender": "female",
+      "phone": null,
+      "postal_code": null,
+      "address": null,
+      "notes": "",
+      "is_archived": false
+    }
+  },
+  {
+    "model": "dashboard.useuser",
+    "pk": 9004,
+    "fields": {
+      "care_manager": 9002,
+      "name": "高橋 三郎",
+      "name_kana": "",
+      "insured_number": "9999999904",
+      "date_of_birth": "1940-01-01",
+      "gender": "male",
+      "phone": null,
+      "postal_code": null,
+      "address": null,
+      "notes": "",
+      "is_archived": false
+    }
+  },
+  {
+    "model": "dashboard.useuser",
+    "pk": 9005,
+    "fields": {
+      "care_manager": 9001,
+      "name": "田中 四郎",
+      "name_kana": "",
+      "insured_number": "9999999905",
+      "date_of_birth": "1940-01-01",
+      "gender": "female",
+      "phone": null,
+      "postal_code": null,
+      "address": null,
+      "notes": "",
+      "is_archived": false
+    }
+  },
+  {
+    "model": "dashboard.useuser",
+    "pk": 9006,
+    "fields": {
+      "care_manager": 9002,
+      "name": "渡辺 五郎",
+      "name_kana": "",
+      "insured_number": "9999999906",
+      "date_of_birth": "1940-01-01",
+      "gender": "male",
+      "phone": null,
+      "postal_code": null,
+      "address": null,
+      "notes": "",
+      "is_archived": false
+    }
+  },
+  {
+    "model": "dashboard.officeuser",
+    "pk": 9001,
+    "fields": {
+      "office": 9001,
+      "user": 9001,
+      "is_archived": false,
+      "started_on": "2026-04-01",
+      "ended_on": null,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.officeuser",
+    "pk": 9002,
+    "fields": {
+      "office": 9002,
+      "user": 9001,
+      "is_archived": false,
+      "started_on": "2026-04-01",
+      "ended_on": null,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.officeuser",
+    "pk": 9003,
+    "fields": {
+      "office": 9001,
+      "user": 9002,
+      "is_archived": false,
+      "started_on": "2026-04-01",
+      "ended_on": null,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.officeuser",
+    "pk": 9004,
+    "fields": {
+      "office": 9001,
+      "user": 9003,
+      "is_archived": false,
+      "started_on": "2026-04-01",
+      "ended_on": null,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.officeuser",
+    "pk": 9005,
+    "fields": {
+      "office": 9002,
+      "user": 9004,
+      "is_archived": false,
+      "started_on": "2026-04-01",
+      "ended_on": null,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.officeuser",
+    "pk": 9006,
+    "fields": {
+      "office": 9002,
+      "user": 9005,
+      "is_archived": false,
+      "started_on": "2026-04-01",
+      "ended_on": null,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.officeuser",
+    "pk": 9007,
+    "fields": {
+      "office": 9002,
+      "user": 9006,
+      "is_archived": false,
+      "started_on": "2026-04-01",
+      "ended_on": null,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.certificate",
+    "pk": 9001,
+    "fields": {
+      "user": 9001,
+      "insured_number": "9999999901",
+      "care_level": "要介護1",
+      "care_level_changed_at": null,
+      "benefit_rate": 90,
+      "limit_amount_type": "規定",
+      "benefit_limit_flag": false,
+      "limit_amount_value": null,
+      "limit_start": "2026-04-01",
+      "limit_end": "2027-03-31",
+      "is_active": true,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.certificate",
+    "pk": 9002,
+    "fields": {
+      "user": 9002,
+      "insured_number": "9999999902",
+      "care_level": "要介護1",
+      "care_level_changed_at": null,
+      "benefit_rate": 90,
+      "limit_amount_type": "規定",
+      "benefit_limit_flag": false,
+      "limit_amount_value": null,
+      "limit_start": "2026-04-01",
+      "limit_end": "2027-03-31",
+      "is_active": true,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.certificate",
+    "pk": 9003,
+    "fields": {
+      "user": 9003,
+      "insured_number": "9999999903",
+      "care_level": "要介護1",
+      "care_level_changed_at": null,
+      "benefit_rate": 90,
+      "limit_amount_type": "規定",
+      "benefit_limit_flag": false,
+      "limit_amount_value": null,
+      "limit_start": "2026-04-01",
+      "limit_end": "2027-03-31",
+      "is_active": true,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.certificate",
+    "pk": 9004,
+    "fields": {
+      "user": 9004,
+      "insured_number": "9999999904",
+      "care_level": "要介護1",
+      "care_level_changed_at": null,
+      "benefit_rate": 90,
+      "limit_amount_type": "規定",
+      "benefit_limit_flag": false,
+      "limit_amount_value": null,
+      "limit_start": "2026-04-01",
+      "limit_end": "2027-03-31",
+      "is_active": true,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.certificate",
+    "pk": 9005,
+    "fields": {
+      "user": 9005,
+      "insured_number": "9999999905",
+      "care_level": "要介護1",
+      "care_level_changed_at": null,
+      "benefit_rate": 90,
+      "limit_amount_type": "規定",
+      "benefit_limit_flag": false,
+      "limit_amount_value": null,
+      "limit_start": "2026-04-01",
+      "limit_end": "2027-03-31",
+      "is_active": true,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.certificate",
+    "pk": 9006,
+    "fields": {
+      "user": 9006,
+      "insured_number": "9999999906",
+      "care_level": "要介護1",
+      "care_level_changed_at": null,
+      "benefit_rate": 90,
+      "limit_amount_type": "規定",
+      "benefit_limit_flag": false,
+      "limit_amount_value": null,
+      "limit_start": "2026-04-01",
+      "limit_end": "2027-03-31",
+      "is_active": true,
+      "created_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.publicassistance",
+    "pk": 9001,
+    "fields": {
+      "user": 9001,
+      "hogo_number": "",
+      "recipient_number": "DEMO0001",
+      "start_date": "2026-04-01",
+      "end_date": "2027-03-31",
+      "is_active": true
+    }
+  },
+  {
+    "model": "dashboard.publicassistance",
+    "pk": 9002,
+    "fields": {
+      "user": 9004,
+      "hogo_number": "",
+      "recipient_number": "DEMO0002",
+      "start_date": "2026-04-01",
+      "end_date": "2027-03-31",
+      "is_active": true
+    }
+  },
+  {
+    "model": "dashboard.servicemonthlyrecord",
+    "pk": 9001,
+    "fields": {
+      "office": 9001,
+      "user": 9001,
+      "updated_at": "2026-12-01T00:00:00Z",
+      "confirmed": false,
+      "confirmed_at": null,
+      "date": "2026-12-01",
+      "path": null,
+      "weekday_pattern": [],
+      "addon_pattern": [
+        9001
+      ],
+      "start_time": "09:00",
+      "end_time": "17:00",
+      "total_units": 0,
+      "within_units": 0,
+      "over_units": 0,
+      "total_cost": 0,
+      "benefit_amount": 0,
+      "user_share_amount": 0,
+      "public_amount": 0,
+      "actual_count": 0,
+      "service_units": 0
+    }
+  },
+  {
+    "model": "dashboard.serviceplan",
+    "pk": 9001,
+    "fields": {
+      "user": 9001,
+      "monthly_record": 9001,
+      "year": 2026,
+      "month": 12,
+      "start_time": "09:00",
+      "end_time": "15:00",
+      "schedule_json": {
+        "1": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "8": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "15": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "22": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        }
+      },
+      "actual_json": {
+        "1": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "8": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "15": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        }
+      },
+      "service_name": null,
+      "service_code": null,
+      "unit": 500,
+      "care_level": "要介護1",
+      "start_day": 1,
+      "end_day": null,
+      "cert": null,
+      "service_type_code": 78
+    }
+  },
+  {
+    "model": "dashboard.servicemonthlyrecord",
+    "pk": 9002,
+    "fields": {
+      "office": 9001,
+      "user": 9002,
+      "updated_at": "2026-12-01T00:00:00Z",
+      "confirmed": false,
+      "confirmed_at": null,
+      "date": "2026-12-01",
+      "path": null,
+      "weekday_pattern": [],
+      "addon_pattern": [
+        9001
+      ],
+      "start_time": "09:00",
+      "end_time": "17:00",
+      "total_units": 0,
+      "within_units": 0,
+      "over_units": 0,
+      "total_cost": 0,
+      "benefit_amount": 0,
+      "user_share_amount": 0,
+      "public_amount": 0,
+      "actual_count": 0,
+      "service_units": 0
+    }
+  },
+  {
+    "model": "dashboard.serviceplan",
+    "pk": 9002,
+    "fields": {
+      "user": 9002,
+      "monthly_record": 9002,
+      "year": 2026,
+      "month": 12,
+      "start_time": "09:00",
+      "end_time": "15:00",
+      "schedule_json": {
+        "1": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "8": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "15": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "22": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        }
+      },
+      "actual_json": {
+        "1": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "8": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "15": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        }
+      },
+      "service_name": null,
+      "service_code": null,
+      "unit": 500,
+      "care_level": "要介護1",
+      "start_day": 1,
+      "end_day": null,
+      "cert": null,
+      "service_type_code": 78
+    }
+  },
+  {
+    "model": "dashboard.servicemonthlyrecord",
+    "pk": 9003,
+    "fields": {
+      "office": 9001,
+      "user": 9003,
+      "updated_at": "2026-12-01T00:00:00Z",
+      "confirmed": false,
+      "confirmed_at": null,
+      "date": "2026-12-01",
+      "path": null,
+      "weekday_pattern": [],
+      "addon_pattern": [
+        9001
+      ],
+      "start_time": "09:00",
+      "end_time": "17:00",
+      "total_units": 0,
+      "within_units": 0,
+      "over_units": 0,
+      "total_cost": 0,
+      "benefit_amount": 0,
+      "user_share_amount": 0,
+      "public_amount": 0,
+      "actual_count": 0,
+      "service_units": 0
+    }
+  },
+  {
+    "model": "dashboard.serviceplan",
+    "pk": 9003,
+    "fields": {
+      "user": 9003,
+      "monthly_record": 9003,
+      "year": 2026,
+      "month": 12,
+      "start_time": "09:00",
+      "end_time": "15:00",
+      "schedule_json": {
+        "1": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "8": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "15": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "22": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        }
+      },
+      "actual_json": {
+        "1": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "8": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "15": {
+          "main": "1",
+          "addon": {
+            "9001": {
+              "id": 9001,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "78",
+              "type": "fixed",
+              "unit": 100,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        }
+      },
+      "service_name": null,
+      "service_code": null,
+      "unit": 500,
+      "care_level": "要介護1",
+      "start_day": 1,
+      "end_day": null,
+      "cert": null,
+      "service_type_code": 78
+    }
+  },
+  {
+    "model": "dashboard.servicemonthlyrecord",
+    "pk": 9004,
+    "fields": {
+      "office": 9002,
+      "user": 9001,
+      "updated_at": "2026-12-01T00:00:00Z",
+      "confirmed": false,
+      "confirmed_at": null,
+      "date": "2026-12-01",
+      "path": null,
+      "weekday_pattern": [],
+      "addon_pattern": [
+        9002
+      ],
+      "start_time": "09:00",
+      "end_time": "17:00",
+      "total_units": 0,
+      "within_units": 0,
+      "over_units": 0,
+      "total_cost": 0,
+      "benefit_amount": 0,
+      "user_share_amount": 0,
+      "public_amount": 0,
+      "actual_count": 0,
+      "service_units": 0
+    }
+  },
+  {
+    "model": "dashboard.serviceplan",
+    "pk": 9004,
+    "fields": {
+      "user": 9001,
+      "monthly_record": 9004,
+      "year": 2026,
+      "month": 12,
+      "start_time": "09:00",
+      "end_time": "15:00",
+      "schedule_json": {
+        "1": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "8": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "15": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "22": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        }
+      },
+      "actual_json": {
+        "1": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "8": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "15": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        }
+      },
+      "service_name": null,
+      "service_code": null,
+      "unit": 520,
+      "care_level": "要介護1",
+      "start_day": 1,
+      "end_day": null,
+      "cert": null,
+      "service_type_code": 79
+    }
+  },
+  {
+    "model": "dashboard.servicemonthlyrecord",
+    "pk": 9005,
+    "fields": {
+      "office": 9002,
+      "user": 9004,
+      "updated_at": "2026-12-01T00:00:00Z",
+      "confirmed": false,
+      "confirmed_at": null,
+      "date": "2026-12-01",
+      "path": null,
+      "weekday_pattern": [],
+      "addon_pattern": [
+        9002
+      ],
+      "start_time": "09:00",
+      "end_time": "17:00",
+      "total_units": 0,
+      "within_units": 0,
+      "over_units": 0,
+      "total_cost": 0,
+      "benefit_amount": 0,
+      "user_share_amount": 0,
+      "public_amount": 0,
+      "actual_count": 0,
+      "service_units": 0
+    }
+  },
+  {
+    "model": "dashboard.serviceplan",
+    "pk": 9005,
+    "fields": {
+      "user": 9004,
+      "monthly_record": 9005,
+      "year": 2026,
+      "month": 12,
+      "start_time": "09:00",
+      "end_time": "15:00",
+      "schedule_json": {
+        "1": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "8": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "15": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "22": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        }
+      },
+      "actual_json": {
+        "1": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "8": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "15": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        }
+      },
+      "service_name": null,
+      "service_code": null,
+      "unit": 520,
+      "care_level": "要介護1",
+      "start_day": 1,
+      "end_day": null,
+      "cert": null,
+      "service_type_code": 79
+    }
+  },
+  {
+    "model": "dashboard.servicemonthlyrecord",
+    "pk": 9006,
+    "fields": {
+      "office": 9002,
+      "user": 9005,
+      "updated_at": "2026-12-01T00:00:00Z",
+      "confirmed": false,
+      "confirmed_at": null,
+      "date": "2026-12-01",
+      "path": null,
+      "weekday_pattern": [],
+      "addon_pattern": [
+        9002
+      ],
+      "start_time": "09:00",
+      "end_time": "17:00",
+      "total_units": 0,
+      "within_units": 0,
+      "over_units": 0,
+      "total_cost": 0,
+      "benefit_amount": 0,
+      "user_share_amount": 0,
+      "public_amount": 0,
+      "actual_count": 0,
+      "service_units": 0
+    }
+  },
+  {
+    "model": "dashboard.serviceplan",
+    "pk": 9006,
+    "fields": {
+      "user": 9005,
+      "monthly_record": 9006,
+      "year": 2026,
+      "month": 12,
+      "start_time": "09:00",
+      "end_time": "15:00",
+      "schedule_json": {
+        "1": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "8": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "15": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "22": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        }
+      },
+      "actual_json": {
+        "1": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "8": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        },
+        "15": {
+          "main": "1",
+          "addon": {
+            "9002": {
+              "id": 9002,
+              "service_name": "デモ処遇改善加算",
+              "service_code": "6107",
+              "service_type_code": "79",
+              "type": "fixed",
+              "unit": 110,
+              "rate": null,
+              "price": null,
+              "category": "treatment",
+              "is_tax": false,
+              "insurance_type": "care",
+              "apply_unit": "daily",
+              "medical_deduction": false
+            }
+          }
+        }
+      },
+      "service_name": null,
+      "service_code": null,
+      "unit": 520,
+      "care_level": "要介護1",
+      "start_day": 1,
+      "end_day": null,
+      "cert": null,
+      "service_type_code": 79
+    }
+  },
+  {
+    "model": "dashboard.officemonthlybilling",
+    "pk": 9001,
+    "fields": {
+      "office": 9001,
+      "billing_month": "2026-12-01",
+      "total_amount": 123456,
+      "kokuhoren_csv": null,
+      "csv_generated_at": null,
+      "updated_at": "2026-12-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "dashboard.officemonthlybilling",
+    "pk": 9002,
+    "fields": {
+      "office": 9002,
+      "billing_month": "2026-12-01",
+      "total_amount": 98765,
+      "kokuhoren_csv": null,
+      "csv_generated_at": null,
+      "updated_at": "2026-12-01T00:00:00Z"
+    }
+  }
+]
