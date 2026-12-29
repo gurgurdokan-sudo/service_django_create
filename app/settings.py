@@ -267,3 +267,4 @@ LOGGING = {
         },
     }
 }
+CSRF_FAILURE_VIEW = 'app.views.csrf_failure'

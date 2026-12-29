@@ -1280,5 +1280,95 @@
       "csv_generated_at": null,
       "updated_at": "2026-12-01T00:00:00Z"
     }
+  },
+  {
+    "model": "diary.entry",
+    "pk": 9001,
+    "fields": {
+      "office": 9001,
+      "user": 9001,
+      "category": "diary",
+      "date": "2026-12-08",
+      "title": "デモ日報1",
+      "body": "モックの日報です。",
+      "image": "",
+      "is_public": false,
+      "published_at": null,
+      "slack_ts": null,
+      "created_at": "2026-12-08T09:00:00+09:00",
+      "updated_at": "2026-12-08T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "diary.entry",
+    "pk": 9002,
+    "fields": {
+      "office": 9001,
+      "user": 9002,
+      "category": "diary",
+      "date": "2026-12-08",
+      "title": "デモ日報2",
+      "body": "モックの日報です。",
+      "image": "diary/demo.jpg",
+      "is_public": true,
+      "published_at": "2026-12-08T09:00:00+09:00",
+      "slack_ts": null,
+      "created_at": "2026-12-08T09:00:00+09:00",
+      "updated_at": "2026-12-08T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "diary.entry",
+    "pk": 9003,
+    "fields": {
+      "office": 9001,
+      "user": null,
+      "category": "event",
+      "date": "2026-12-08",
+      "title": "デモ行事",
+      "body": "モックの行事です。",
+      "image": "diary/demo.jpg",
+      "is_public": true,
+      "published_at": "2026-12-08T09:00:00+09:00",
+      "slack_ts": null,
+      "created_at": "2026-12-08T09:00:00+09:00",
+      "updated_at": "2026-12-08T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "diary.entry",
+    "pk": 9004,
+    "fields": {
+      "office": 9002,
+      "user": 9004,
+      "category": "diary",
+      "date": "2026-12-08",
+      "title": "デモ日報B",
+      "body": "モックの日報です。",
+      "image": "diary/demo.jpg",
+      "is_public": true,
+      "published_at": "2026-12-08T09:00:00+09:00",
+      "slack_ts": null,
+      "created_at": "2026-12-08T09:00:00+09:00",
+      "updated_at": "2026-12-08T09:00:00+09:00"
+    }
+  },
+  {
+    "model": "diary.entry",
+    "pk": 9005,
+    "fields": {
+      "office": 9002,
+      "user": null,
+      "category": "event",
+      "date": "2026-12-08",
+      "title": "デモ行事B",
+      "body": "モックの行事です。",
+      "image": "",
+      "is_public": false,
+      "published_at": null,
+      "slack_ts": null,
+      "created_at": "2026-12-08T09:00:00+09:00",
+      "updated_at": "2026-12-08T09:00:00+09:00"
+    }
   }
 ]

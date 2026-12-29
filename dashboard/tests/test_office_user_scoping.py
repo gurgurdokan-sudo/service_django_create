@@ -1,6 +1,7 @@
 from datetime import date
 
-from django.test import RequestFactory, TestCase
+from django.test import TestCase
+from rest_framework.test import APIRequestFactory as RequestFactory
 
 from dashboard.models import Office, OfficeUser, ServiceMonthlyRecord, UseUser
 from dashboard.services.office_scope import scoped_users
@@ -85,3 +86,20 @@ class DemoFixtureTest(TestCase):
         record = ServiceMonthlyRecord.objects.get(pk=9002)
         self.assertGreater(record.total_units, 0); self.assertGreaterEqual(record.user_share_amount, 0)
         self.assertEqual(record.total_cost, record.benefit_amount + record.user_share_amount)
+
+class DiaryOfficeScopingTest(TestCase):
+    fixtures = ['demo']
+    def test_event_and_public_scope(self):
+        from diary.models import Entry
+        from diary.api import public_entries
+        from rest_framework.test import APIRequestFactory as RequestFactory
+        self.assertTrue(Entry.objects.filter(office_id=9001, user__isnull=True).exists())
+        self.assertFalse(Entry.objects.filter(office_id=9002, pk=9003).exists())
+        import json
+        rf = RequestFactory()
+        data = json.loads(public_entries(rf.get('/diary/api/public_entries/')).render().content)
+        titles = [e.get('title') for e in data]
+        self.assertNotIn('デモ日報B', titles)
+        data2 = json.loads(public_entries(rf.get('/diary/api/public_entries/', {'office': '9002'})).render().content)
+        titles2 = [e.get('title') for e in data2]
+        self.assertIn('デモ日報B', titles2)

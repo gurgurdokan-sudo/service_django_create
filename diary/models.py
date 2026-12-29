@@ -10,6 +10,10 @@ class Entry(models.Model):
         BAD = 'bad', '😞 いまいち'
         TERRIBLE = 'terrible', '😢 最悪'
 
+    office = models.ForeignKey(
+        'dashboard.Office', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='diary_entries', verbose_name='事務所',
+    )
     user = models.ForeignKey(
         UseUser, verbose_name='利用者',
         null=True, blank=True, on_delete=models.SET_NULL,

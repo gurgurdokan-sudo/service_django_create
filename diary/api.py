@@ -31,12 +31,24 @@ def _entry_date_to_dt(entry: Entry) -> datetime:
     return timezone.make_aware(datetime.combine(entry.date, time.min), JST)
 
 
+def _public_office_id(request):
+    raw = request.query_params.get('office') if hasattr(request, 'query_params') else request.GET.get('office')
+    if raw:
+        try:
+            return int(raw)
+        except (TypeError, ValueError):
+            return -1
+    from dashboard.models import Office
+    first = Office.objects.order_by('id').values_list('id', flat=True).first()
+    return first
+
+
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def public_entries(request):
     has_created_at = any(f.name == 'created_at' for f in Entry._meta.get_fields())
 
-    qs = Entry.objects.filter(is_public=True).exclude(
+    qs = Entry.objects.filter(is_public=True).filter(office_id=_public_office_id(request)).exclude(
         Q(image__isnull=True) | Q(image='')
     )
 
@@ -58,6 +70,7 @@ def public_entries(request):
             )
         )
 
+    qs = qs.filter(office_id=_public_office_id(request))
     entries = list(qs.order_by('-effective_published_at', '-date', '-id')[:8])
 
     data = []
@@ -81,13 +94,14 @@ def public_entries(request):
     return Response(data)
 
 
-def public_entry_image(_request, pk):
+def public_entry_image(request, pk):
     """公開フラグがONかつ画像ありの日報の画像のみ返す（非公開・画像なしは404）"""
     entry: Entry
     entry = get_object_or_404(
         Entry.objects.exclude(Q(image__isnull=True) | Q(image='')),
         pk=pk,
         is_public=True,
+        office_id=_public_office_id(request),
     )
 
     try:

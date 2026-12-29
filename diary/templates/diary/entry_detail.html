@@ -52,7 +52,7 @@
   <a class="btn btn-primary" href="{% url 'diary:update' entry.pk %}">
     <span>編集</span>
   </a>
-  {% if can_delete %}
+  {% if can_delete and not entry.user %}
     <form method="post" action="{% url 'diary:toggle_public' entry.pk %}" style="display:inline;">
       {% csrf_token %}
       <input type="hidden" name="next" value="{% url 'diary:detail' entry.pk %}">

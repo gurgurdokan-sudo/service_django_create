@@ -247,6 +247,7 @@ class Command(BaseCommand):
 
                 published_at = timezone.now() if is_public else None
                 entry = Entry.objects.create(
+                office=office,
                     user=None,
                     category='event',
                     date=posted_at.date(),

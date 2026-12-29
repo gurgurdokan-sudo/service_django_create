@@ -24,15 +24,7 @@ class OfficeEntryMixin(LoginRequiredMixin):
         office_id = getattr(user, 'office_id', None)
         if not getattr(user, 'is_active', False) or not office_id:
             return qs.none()
-        qs = qs.annotate(
-            entry_month=TruncMonth('date', output_field=DateField())
-        )
-        matching_month = ServiceMonthlyRecord.objects.filter(
-            user_id=OuterRef('user_id'),
-            office_id=office_id,
-            date=OuterRef('entry_month'),
-        )
-        return qs.filter(Exists(matching_month))
+        return qs.filter(office_id=office_id)
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -79,18 +71,7 @@ class EntryTogglePublicView(LoginRequiredMixin, generic.View):
         if not request.user.is_active or not office_id:
             qs = Entry.objects.none()
         else:
-            qs = Entry.objects.annotate(
-                entry_month=TruncMonth('date', output_field=DateField())
-            ).filter(
-                Exists(
-                    ServiceMonthlyRecord.objects.filter(
-                        user_id=OuterRef('user_id'),
-                        office_id=office_id,
-                        date=OuterRef('entry_month'),
-                    )
-                )
-            )
-
+            qs = Entry.objects.filter(office_id=office_id)
         entry:Entry
         entry = get_object_or_404(qs, pk=pk)
         entry.is_public = not entry.is_public
@@ -127,6 +108,9 @@ class EntryCreateView(LoginRequiredMixin, OfficeFormMixin, generic.CreateView):
         messages.success(self.request, '日報を作成しました。')
         return super().form_valid(form)
 
+    def form_valid(self, form):
+        form.instance.office_id = getattr(self.request.user, 'office_id', None)
+        return super().form_valid(form)
 
 class EntryUpdateView(OfficeEntryMixin, OfficeFormMixin, generic.UpdateView):
     model = Entry
