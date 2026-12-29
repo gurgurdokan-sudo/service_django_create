@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from dashboard.context_processors import get_office
 from dashboard.models import ServicePlan
+from dashboard.services.office_scope import scoped_users, scoped_staff
 from dashboard.utils import get_users_scheduled_on
 from diary.models import Entry
 
@@ -20,7 +21,7 @@ from .models import Assignment, Attendance, Staff, ShiftPattern
 
 # 従業員一覧
 def employee_list(request):
-    employees = Staff.objects.filter(is_superuser=False).order_by('-is_active', 'username')
+    employees = scoped_staff(request).filter(is_superuser=False).order_by('-is_active', 'username')
     return render(request, 'employees/employee_list.html', {'employees': employees})
 
 
@@ -52,7 +53,7 @@ def employee_create(request):
 
 
 def employee_update(request, employee_id):
-    employee = get_object_or_404(Staff, id=employee_id)
+    employee = get_object_or_404(scoped_staff(request), id=employee_id)
     if request.method == 'POST':
         form = StaffUpdateForm(request.POST, instance=employee)
         if form.is_valid():
@@ -65,7 +66,7 @@ def employee_update(request, employee_id):
 
 @delete_permission_required
 def employee_delete(request, employee_id):
-    employee = get_object_or_404(Staff, id=employee_id)
+    employee = get_object_or_404(scoped_staff(request), id=employee_id)
     if request.method == 'POST':
         employee.delete()
         return redirect('employees:employee_list')
@@ -96,7 +97,7 @@ def assignment_create(request):
     scheduled_user_ids = [u.id for u in scheduled_users]
 
     if request.method == 'POST':
-        form = AssignmentForm(request.POST)
+        form = AssignmentForm(request.POST); form.fields['employee'].queryset=scoped_staff(request); form.fields['user'].queryset=scoped_users(request)
 
         # プルダウンを指定日付に利用予定の利用者に絞る
         user_field: ModelChoiceField = form.fields['user']
@@ -129,7 +130,7 @@ def assignment_create(request):
 
 @delete_permission_required
 def assignment_delete(request, assignment_id):
-    assignment = get_object_or_404(Assignment, id=assignment_id)
+    assignment = get_object_or_404(Assignment.objects.filter(employee__in=scoped_staff(request)), id=assignment_id)
     if request.method == 'POST':
         target_date = assignment.date
         assignment.delete()
@@ -141,7 +142,7 @@ def assignment_delete(request, assignment_id):
 def attendance_list(request):
     target_date = _parse_date(request.GET.get('date')) or timezone.localdate()
     records = (
-        Attendance.objects.filter(date=target_date)
+        Attendance.objects.filter(date=target_date, employee__in=scoped_staff(request))
         .select_related('employee')
         .order_by('employee__username', 'kind')
     )
@@ -159,13 +160,15 @@ def calendar_view(request):
         'this_year': today.year,
         'this_month': today.month,
         # ポップアップ（シフト追加/編集モーダル）の選択肢
-        'staff_options': Staff.objects.filter(is_active=True, is_superuser=False)
+        'staff_options': scoped_staff(request).filter(is_active=True, is_superuser=False)
                                          .order_by('username'),
-        'care_user_options': UseUser.objects.all().order_by('name_kana'),
+        'care_user_options': scoped_users(request).order_by('name_kana'),
     })
 
 
 def calendar_events(request):
+    if get_office(request) is None and not request.user.is_superuser:
+        return JsonResponse([], safe=False)
     '''FullCalendar用のイベントJSON。start/endはISO形式で渡される'''
     start = _parse_date((request.GET.get('start') or '')[:10])
     end = _parse_date((request.GET.get('end') or '')[:10])
@@ -178,7 +181,7 @@ def calendar_events(request):
     months = _months_between(start, end)
     plans = ServicePlan.objects.none()
     for year, month in months:
-        plans = plans | ServicePlan.objects.filter(year=year, month=month)
+        plans = plans | ServicePlan.objects.filter(year=year, month=month, monthly_record__office=get_office(request)) if get_office(request) else plans | ServicePlan.objects.filter(year=year, month=month)
     for plan in plans.select_related('user'):
         for day_str, value in (plan.schedule_json or {}).items():
             if value != '1':
@@ -198,7 +201,7 @@ def calendar_events(request):
 
     # スタッフの担当（時間帯イベント。文字はスタッフ名のみ、人ごとに色分け）
     assignments = (
-        Assignment.objects.filter(date__gte=start, date__lt=end)
+        Assignment.objects.filter(date__gte=start, date__lt=end, **({'employee__office': get_office(request)} if get_office(request) else {}))
         .select_related('employee', 'user')
     )
     for a in assignments:
@@ -261,7 +264,7 @@ def shift_generate(request):
 # シフトパターン（いつも通りのシフトの型）
 # セレクターで選んだスタッフの曜日別シフトを表示する
 def pattern_list(request):
-    staff = Staff.objects.filter(is_active=True, is_superuser=False).order_by('username')
+    staff = scoped_staff(request).filter(is_active=True, is_superuser=False).order_by('username')
     selected = None
     employee_id = request.GET.get('employee')
     if employee_id:
@@ -298,7 +301,7 @@ def _pattern_list_url(employee_id=None):
 
 def pattern_create(request):
     if request.method == 'POST':
-        form = ShiftPatternForm(request.POST)
+        form = ShiftPatternForm(request.POST); form.fields['employee'].queryset=scoped_staff(request); form.fields['user'].queryset=scoped_users(request)
         if form.is_valid():
             pattern = form.save()  # 新規は常に有効（is_activeのデフォルト=True）
             return redirect(_pattern_list_url(pattern.employee_id))
@@ -309,20 +312,20 @@ def pattern_create(request):
 
 
 def pattern_update(request, pattern_id):
-    pattern = get_object_or_404(ShiftPattern, id=pattern_id)
+    pattern = get_object_or_404(ShiftPattern.objects.filter(employee__in=scoped_staff(request)), id=pattern_id)
     if request.method == 'POST':
-        form = ShiftPatternForm(request.POST, instance=pattern)
+        form = ShiftPatternForm(request.POST, instance=pattern); form.fields['employee'].queryset=scoped_staff(request); form.fields['user'].queryset=scoped_users(request)
         if form.is_valid():
             form.save()
             return redirect(_pattern_list_url(pattern.employee_id))
     else:
-        form = ShiftPatternForm(instance=pattern)
+        form = ShiftPatternForm(instance=pattern); form.fields['employee'].queryset=scoped_staff(request); form.fields['user'].queryset=scoped_users(request)
     return render(request, 'employees/pattern_form.html', {'form': form, 'title': 'シフトパターンの更新'})
 
 
 @delete_permission_required
 def pattern_delete(request, pattern_id):
-    pattern = get_object_or_404(ShiftPattern, id=pattern_id)
+    pattern = get_object_or_404(ShiftPattern.objects.filter(employee__in=scoped_staff(request)), id=pattern_id)
     if request.method == 'POST':
         employee_id = pattern.employee_id
         pattern.delete()
@@ -337,7 +340,7 @@ def unsubmitted_reports(request):
     end = _parse_date(request.GET.get('to')) or today
     targets = (
         Assignment.objects.filter(
-            is_daily_reporter=True, date__gte=start, date__lte=end,
+            is_daily_reporter=True, date__gte=start, date__lte=end, employee__in=scoped_staff(request),
         )
         .select_related('employee', 'user')
         .order_by('date', 'employee_id')

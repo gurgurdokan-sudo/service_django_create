@@ -24,3 +24,23 @@ def get_scoped_user_or_404(request, user_id, include_archived=False):
 
 def user_in_office(request, user_id):
     return scoped_users(request, include_archived=True).filter(id=user_id).exists()
+
+
+def scoped_staff(request):
+    from django.apps import apps
+    Staff = apps.get_model('employees', 'Staff')
+    office = get_office(request)
+    if office is None:
+        return Staff.objects.all() if request.user.is_superuser else Staff.objects.none()
+    return Staff.objects.filter(office=office)
+
+
+def staff_in_office(request, staff_id):
+    return scoped_staff(request).filter(pk=staff_id).exists()
+
+def scoped_care_managers(request):
+    from dashboard.models import CareManager
+    office = get_office(request)
+    if office is None:
+        return CareManager.objects.all() if request.user.is_superuser else CareManager.objects.none()
+    return CareManager.objects.filter(users__in=scoped_users(request)).distinct()

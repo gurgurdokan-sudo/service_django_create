@@ -151,3 +151,30 @@ class ExcelValidationSnapshotTest(TestCase):
         req = RequestFactory().get('/x/', {'year': '2026', 'month': '12'})
         data = json.loads(validate_monthly_record(req, 9002).content)
         self.assertEqual(data.get('errors'), [], data)
+
+class CalendarStaffScopeTest(TestCase):
+    fixtures = ['demo']
+    def setUp(self):
+        self.client.force_login(Staff.objects.get(username='demo_admin_a'))
+    def test_calendar_options_scoped(self):
+        r = self.client.get('/employees/calendar/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual({s.office_id for s in r.context['staff_options']}, {9001})
+        uids = {u.id for u in r.context['care_user_options']}
+        self.assertIn(9001, uids); self.assertNotIn(9004, uids)
+    def test_employee_list_scoped(self):
+        r = self.client.get('/employees/')
+        self.assertEqual({s.office_id for s in r.context['employees']}, {9001})
+    def test_attendance_and_unsubmitted_scoped(self):
+        for url in ['/employees/attendances/', '/employees/reports/unsubmitted/']:
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, url)
+            for row in r.context.get('rows', []):
+                emp = row.get('employee') if isinstance(row, dict) else getattr(row, 'employee', None)
+                if emp is not None:
+                    self.assertEqual(emp.office_id, 9001, url)
+    def test_cross_office_assignment_save_rejected(self):
+        import json
+        b_staff = Staff.objects.get(username='demo_admin_b')
+        r = self.client.post('/employees/api/assignments/save/', data=json.dumps({'employee': b_staff.id, 'user': 9004, 'date': '2026-12-01', 'start_time': '09:00', 'end_time': '15:00'}), content_type='application/json')
+        self.assertIn(r.status_code, (400, 404))
