@@ -141,3 +141,13 @@ class DiarySyncSlackButtonTest(TestCase):
             self.assertEqual(kwargs['office_id'], 9001)
         anon = Client().post('/diary/sync-slack/')
         self.assertEqual(anon.status_code, 302)
+
+class ExcelValidationSnapshotTest(TestCase):
+    fixtures = ['demo']
+    def test_snapshot_dict_addon_passes(self):
+        import json
+        from django.test import RequestFactory
+        from dashboard.api import validate_monthly_record
+        req = RequestFactory().get('/x/', {'year': '2026', 'month': '12'})
+        data = json.loads(validate_monthly_record(req, 9002).content)
+        self.assertEqual(data.get('errors'), [], data)

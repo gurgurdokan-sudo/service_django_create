@@ -667,8 +667,8 @@
           }
         }
       },
-      "service_name": null,
-      "service_code": null,
+      "service_name": "デモ基本サービス",
+      "service_code": "1000",
       "unit": 500,
       "care_level": "要介護1",
       "start_day": 1,
@@ -783,8 +783,8 @@
           }
         }
       },
-      "service_name": null,
-      "service_code": null,
+      "service_name": "デモ基本サービス",
+      "service_code": "1000",
       "unit": 500,
       "care_level": "要介護2",
       "start_day": 1,
@@ -899,8 +899,8 @@
           }
         }
       },
-      "service_name": null,
-      "service_code": null,
+      "service_name": "デモ基本サービス",
+      "service_code": "1000",
       "unit": 500,
       "care_level": "要介護3",
       "start_day": 1,
@@ -1015,8 +1015,8 @@
           }
         }
       },
-      "service_name": null,
-      "service_code": null,
+      "service_name": "デモ基本サービスB",
+      "service_code": "1000",
       "unit": 520,
       "care_level": "要介護1",
       "start_day": 1,
@@ -1131,8 +1131,8 @@
           }
         }
       },
-      "service_name": null,
-      "service_code": null,
+      "service_name": "デモ基本サービスB",
+      "service_code": "1000",
       "unit": 520,
       "care_level": "要介護1",
       "start_day": 1,
@@ -1247,8 +1247,8 @@
           }
         }
       },
-      "service_name": null,
-      "service_code": null,
+      "service_name": "デモ基本サービスB",
+      "service_code": "1000",
       "unit": 520,
       "care_level": "要介護2",
       "start_day": 1,
