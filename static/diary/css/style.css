@@ -207,3 +207,12 @@ header {
 @media (max-width: 640px) {
   .card-thumb img { width: 96px; max-height: 96px; object-fit: cover; }
 }
+
+/* layout: sidebar beside content, not above it */
+body { display: flex; align-items: flex-start; }
+#sidebar { position: sticky; top: 0; flex-shrink: 0; z-index: 1000; }
+.main-content { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 640px) {
+  #sidebar { width: 50px; }
+  #sidebar:hover { width: 50px; }
+}
