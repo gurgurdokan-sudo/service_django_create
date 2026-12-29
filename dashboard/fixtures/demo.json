@@ -3,7 +3,7 @@
     "model": "dashboard.municipality",
     "pk": 9001,
     "fields": {
-      "municipality_code": "",
+      "municipality_code": "000001",
       "prefecture": null,
       "name": "デモ市",
       "area_grade": 1
