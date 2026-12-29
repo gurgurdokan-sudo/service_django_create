@@ -13,9 +13,32 @@ from employees.permissions import delete_permission_required, has_delete_permiss
 import logging
 logger = logging.getLogger(__name__)
 
+
+def _resolve_target_office(request, raw):
+    if not request.user.is_superuser:
+        return get_office(request), None
+    if raw is None or str(raw).strip() == '':
+        return None, '事務所を選択してください。'
+    try:
+        office_id = int(raw)
+    except (TypeError, ValueError):
+        return None, '事務所の選択が不正です。事務所を選択してください。'
+    office = Office.objects.filter(pk=office_id).first()
+    if office is None:
+        return None, '選択された事務所が見つかりません。事務所を選択してください。'
+    return office, None
+
 @delete_permission_required
 def office_setting(request):
-    office: Office = get_office(request)
+    raw_office_id = request.POST.get('office_id') if request.method == 'POST' else request.GET.get('office_id')
+    office, office_error = _resolve_target_office(request, raw_office_id)
+    if office_error:
+        messages.error(request, office_error)
+        return render(request, 'dashboard/office_setting.html', {
+            'office': None, 'offices': Office.objects.all().order_by('id'),
+            'is_admin': True, 'office_error': office_error,
+            'form': None, 'addon_settings': [], 'available_addons': [],
+        })
     if office is None:
         logger.warning(
             "事務所に紐づかないユーザー: user_id=%s",
@@ -48,7 +71,7 @@ def office_setting(request):
                         changed, ["is_enabled"]
                     )
             messages.success(request, "加算の表示設定を保存しました。")
-            return redirect(request.path)
+            return redirect(f"{request.path}?office_id={office.pk}")
 
         if action == "add_addon_setting":
             addon = get_object_or_404(
@@ -61,13 +84,13 @@ def office_setting(request):
                 defaults={"is_enabled": True, "is_archived": False},
             )
             messages.success(request, "加算をこの事業所に追加しました。")
-            return redirect(request.path)
+            return redirect(f"{request.path}?office_id={office.pk}")
 
         form = OfficeSettingForm(request.POST, instance=office)
         if form.is_valid():
             form.save()
             messages.success(request, "事務所情報を保存しました。")
-            return redirect(request.path)
+            return redirect(f"{request.path}?office_id={office.pk}")
     else:
         form = OfficeSettingForm(instance=office)
 
@@ -96,6 +119,9 @@ def office_setting(request):
         "form": form,
         "addon_settings": addon_settings,
         "available_addons": available_addons,
+        "office": office,
+        "offices": Office.objects.all().order_by("id") if request.user.is_superuser else [],
+        "is_admin": request.user.is_superuser,
     })
 
 @api_view(["PATCH"])
@@ -106,7 +132,9 @@ def update_office_addon_setting(request):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    office = get_office(request)
+    office, office_error = _resolve_target_office(request, request.data.get('office_id'))
+    if office_error:
+        return Response({'status': 'error', 'message': office_error}, status=status.HTTP_400_BAD_REQUEST)
     if office is None:
         return Response(
             {"status": "error", "message": "事業所が設定されていません。"},

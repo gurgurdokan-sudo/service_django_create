@@ -21,7 +21,7 @@ async function archiveAddonSetting(button) {
         "X-CSRFToken": csrfToken,
       },
       body: JSON.stringify({
-        addon_id: button.dataset.addonId,
+        addon_id: button.dataset.addonId, office_id: document.querySelector('input[name="office_id"]')?.value,
         is_archived: true,
       }),
     });
@@ -89,7 +89,7 @@ async function saveAddonSetting(input) {
         "X-CSRFToken": csrfToken,
       },
       body: JSON.stringify({
-        addon_id: input.value,
+        addon_id: input.value, office_id: document.querySelector('input[name="office_id"]')?.value,
         is_enabled: input.checked,
       }),
     });
