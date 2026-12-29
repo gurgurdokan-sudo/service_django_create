@@ -6,7 +6,7 @@
       "municipality_code": "",
       "prefecture": null,
       "name": "デモ市",
-      "area_grade": 0
+      "area_grade": 1
     }
   },
   {
@@ -437,7 +437,7 @@
       "insured_number": "9999999901",
       "care_level": "要介護1",
       "care_level_changed_at": null,
-      "benefit_rate": 90,
+      "benefit_rate": "0.9",
       "limit_amount_type": "規定",
       "benefit_limit_flag": false,
       "limit_amount_value": null,
@@ -453,9 +453,9 @@
     "fields": {
       "user": 9002,
       "insured_number": "9999999902",
-      "care_level": "要介護1",
+      "care_level": "要介護2",
       "care_level_changed_at": null,
-      "benefit_rate": 90,
+      "benefit_rate": "0.9",
       "limit_amount_type": "規定",
       "benefit_limit_flag": false,
       "limit_amount_value": null,
@@ -471,9 +471,9 @@
     "fields": {
       "user": 9003,
       "insured_number": "9999999903",
-      "care_level": "要介護1",
+      "care_level": "要介護3",
       "care_level_changed_at": null,
-      "benefit_rate": 90,
+      "benefit_rate": "0.9",
       "limit_amount_type": "規定",
       "benefit_limit_flag": false,
       "limit_amount_value": null,
@@ -491,7 +491,7 @@
       "insured_number": "9999999904",
       "care_level": "要介護1",
       "care_level_changed_at": null,
-      "benefit_rate": 90,
+      "benefit_rate": "0.9",
       "limit_amount_type": "規定",
       "benefit_limit_flag": false,
       "limit_amount_value": null,
@@ -507,9 +507,9 @@
     "fields": {
       "user": 9005,
       "insured_number": "9999999905",
-      "care_level": "要介護1",
+      "care_level": "要介護2",
       "care_level_changed_at": null,
-      "benefit_rate": 90,
+      "benefit_rate": "0.9",
       "limit_amount_type": "規定",
       "benefit_limit_flag": false,
       "limit_amount_value": null,
@@ -525,9 +525,9 @@
     "fields": {
       "user": 9006,
       "insured_number": "9999999906",
-      "care_level": "要介護1",
+      "care_level": "要介護3",
       "care_level_changed_at": null,
-      "benefit_rate": 90,
+      "benefit_rate": "0.9",
       "limit_amount_type": "規定",
       "benefit_limit_flag": false,
       "limit_amount_value": null,
@@ -578,15 +578,15 @@
       ],
       "start_time": "09:00",
       "end_time": "17:00",
-      "total_units": 0,
-      "within_units": 0,
+      "total_units": 1800,
+      "within_units": 1800,
       "over_units": 0,
-      "total_cost": 0,
-      "benefit_amount": 0,
+      "total_cost": 18000,
+      "benefit_amount": 16200,
       "user_share_amount": 0,
-      "public_amount": 0,
-      "actual_count": 0,
-      "service_units": 0
+      "public_amount": 1800,
+      "actual_count": 3,
+      "service_units": 1800
     }
   },
   {
@@ -600,86 +600,10 @@
       "start_time": "09:00",
       "end_time": "15:00",
       "schedule_json": {
-        "1": {
-          "main": "1",
-          "addon": {
-            "9001": {
-              "id": 9001,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "78",
-              "type": "fixed",
-              "unit": 100,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "8": {
-          "main": "1",
-          "addon": {
-            "9001": {
-              "id": 9001,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "78",
-              "type": "fixed",
-              "unit": 100,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "15": {
-          "main": "1",
-          "addon": {
-            "9001": {
-              "id": 9001,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "78",
-              "type": "fixed",
-              "unit": 100,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "22": {
-          "main": "1",
-          "addon": {
-            "9001": {
-              "id": 9001,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "78",
-              "type": "fixed",
-              "unit": 100,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        }
+        "1": "1",
+        "8": "1",
+        "15": "1",
+        "22": "1"
       },
       "actual_json": {
         "1": {
@@ -749,7 +673,7 @@
       "care_level": "要介護1",
       "start_day": 1,
       "end_day": null,
-      "cert": null,
+      "cert": 9001,
       "service_type_code": 78
     }
   },
@@ -770,15 +694,15 @@
       ],
       "start_time": "09:00",
       "end_time": "17:00",
-      "total_units": 0,
-      "within_units": 0,
+      "total_units": 1800,
+      "within_units": 1800,
       "over_units": 0,
-      "total_cost": 0,
-      "benefit_amount": 0,
-      "user_share_amount": 0,
+      "total_cost": 18000,
+      "benefit_amount": 16200,
+      "user_share_amount": 1800,
       "public_amount": 0,
-      "actual_count": 0,
-      "service_units": 0
+      "actual_count": 3,
+      "service_units": 1800
     }
   },
   {
@@ -792,86 +716,10 @@
       "start_time": "09:00",
       "end_time": "15:00",
       "schedule_json": {
-        "1": {
-          "main": "1",
-          "addon": {
-            "9001": {
-              "id": 9001,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "78",
-              "type": "fixed",
-              "unit": 100,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "8": {
-          "main": "1",
-          "addon": {
-            "9001": {
-              "id": 9001,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "78",
-              "type": "fixed",
-              "unit": 100,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "15": {
-          "main": "1",
-          "addon": {
-            "9001": {
-              "id": 9001,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "78",
-              "type": "fixed",
-              "unit": 100,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "22": {
-          "main": "1",
-          "addon": {
-            "9001": {
-              "id": 9001,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "78",
-              "type": "fixed",
-              "unit": 100,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        }
+        "1": "1",
+        "8": "1",
+        "15": "1",
+        "22": "1"
       },
       "actual_json": {
         "1": {
@@ -938,10 +786,10 @@
       "service_name": null,
       "service_code": null,
       "unit": 500,
-      "care_level": "要介護1",
+      "care_level": "要介護2",
       "start_day": 1,
       "end_day": null,
-      "cert": null,
+      "cert": 9002,
       "service_type_code": 78
     }
   },
@@ -962,15 +810,15 @@
       ],
       "start_time": "09:00",
       "end_time": "17:00",
-      "total_units": 0,
-      "within_units": 0,
+      "total_units": 1800,
+      "within_units": 1800,
       "over_units": 0,
-      "total_cost": 0,
-      "benefit_amount": 0,
+      "total_cost": 18000,
+      "benefit_amount": 16200,
       "user_share_amount": 0,
-      "public_amount": 0,
-      "actual_count": 0,
-      "service_units": 0
+      "public_amount": 1800,
+      "actual_count": 3,
+      "service_units": 1800
     }
   },
   {
@@ -984,86 +832,10 @@
       "start_time": "09:00",
       "end_time": "15:00",
       "schedule_json": {
-        "1": {
-          "main": "1",
-          "addon": {
-            "9001": {
-              "id": 9001,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "78",
-              "type": "fixed",
-              "unit": 100,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "8": {
-          "main": "1",
-          "addon": {
-            "9001": {
-              "id": 9001,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "78",
-              "type": "fixed",
-              "unit": 100,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "15": {
-          "main": "1",
-          "addon": {
-            "9001": {
-              "id": 9001,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "78",
-              "type": "fixed",
-              "unit": 100,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "22": {
-          "main": "1",
-          "addon": {
-            "9001": {
-              "id": 9001,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "78",
-              "type": "fixed",
-              "unit": 100,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        }
+        "1": "1",
+        "8": "1",
+        "15": "1",
+        "22": "1"
       },
       "actual_json": {
         "1": {
@@ -1130,10 +902,10 @@
       "service_name": null,
       "service_code": null,
       "unit": 500,
-      "care_level": "要介護1",
+      "care_level": "要介護3",
       "start_day": 1,
       "end_day": null,
-      "cert": null,
+      "cert": 9003,
       "service_type_code": 78
     }
   },
@@ -1154,15 +926,15 @@
       ],
       "start_time": "09:00",
       "end_time": "17:00",
-      "total_units": 0,
-      "within_units": 0,
+      "total_units": 1890,
+      "within_units": 1890,
       "over_units": 0,
-      "total_cost": 0,
-      "benefit_amount": 0,
+      "total_cost": 18900,
+      "benefit_amount": 17010,
       "user_share_amount": 0,
-      "public_amount": 0,
-      "actual_count": 0,
-      "service_units": 0
+      "public_amount": 1890,
+      "actual_count": 3,
+      "service_units": 1890
     }
   },
   {
@@ -1176,86 +948,10 @@
       "start_time": "09:00",
       "end_time": "15:00",
       "schedule_json": {
-        "1": {
-          "main": "1",
-          "addon": {
-            "9002": {
-              "id": 9002,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "79",
-              "type": "fixed",
-              "unit": 110,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "8": {
-          "main": "1",
-          "addon": {
-            "9002": {
-              "id": 9002,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "79",
-              "type": "fixed",
-              "unit": 110,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "15": {
-          "main": "1",
-          "addon": {
-            "9002": {
-              "id": 9002,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "79",
-              "type": "fixed",
-              "unit": 110,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "22": {
-          "main": "1",
-          "addon": {
-            "9002": {
-              "id": 9002,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "79",
-              "type": "fixed",
-              "unit": 110,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        }
+        "1": "1",
+        "8": "1",
+        "15": "1",
+        "22": "1"
       },
       "actual_json": {
         "1": {
@@ -1325,7 +1021,7 @@
       "care_level": "要介護1",
       "start_day": 1,
       "end_day": null,
-      "cert": null,
+      "cert": 9001,
       "service_type_code": 79
     }
   },
@@ -1346,15 +1042,15 @@
       ],
       "start_time": "09:00",
       "end_time": "17:00",
-      "total_units": 0,
-      "within_units": 0,
+      "total_units": 1890,
+      "within_units": 1890,
       "over_units": 0,
-      "total_cost": 0,
-      "benefit_amount": 0,
-      "user_share_amount": 0,
+      "total_cost": 18900,
+      "benefit_amount": 17010,
+      "user_share_amount": 1890,
       "public_amount": 0,
-      "actual_count": 0,
-      "service_units": 0
+      "actual_count": 3,
+      "service_units": 1890
     }
   },
   {
@@ -1368,86 +1064,10 @@
       "start_time": "09:00",
       "end_time": "15:00",
       "schedule_json": {
-        "1": {
-          "main": "1",
-          "addon": {
-            "9002": {
-              "id": 9002,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "79",
-              "type": "fixed",
-              "unit": 110,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "8": {
-          "main": "1",
-          "addon": {
-            "9002": {
-              "id": 9002,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "79",
-              "type": "fixed",
-              "unit": 110,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "15": {
-          "main": "1",
-          "addon": {
-            "9002": {
-              "id": 9002,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "79",
-              "type": "fixed",
-              "unit": 110,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "22": {
-          "main": "1",
-          "addon": {
-            "9002": {
-              "id": 9002,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "79",
-              "type": "fixed",
-              "unit": 110,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        }
+        "1": "1",
+        "8": "1",
+        "15": "1",
+        "22": "1"
       },
       "actual_json": {
         "1": {
@@ -1517,7 +1137,7 @@
       "care_level": "要介護1",
       "start_day": 1,
       "end_day": null,
-      "cert": null,
+      "cert": 9004,
       "service_type_code": 79
     }
   },
@@ -1538,15 +1158,15 @@
       ],
       "start_time": "09:00",
       "end_time": "17:00",
-      "total_units": 0,
-      "within_units": 0,
+      "total_units": 1890,
+      "within_units": 1890,
       "over_units": 0,
-      "total_cost": 0,
-      "benefit_amount": 0,
-      "user_share_amount": 0,
+      "total_cost": 18900,
+      "benefit_amount": 17010,
+      "user_share_amount": 1890,
       "public_amount": 0,
-      "actual_count": 0,
-      "service_units": 0
+      "actual_count": 3,
+      "service_units": 1890
     }
   },
   {
@@ -1560,86 +1180,10 @@
       "start_time": "09:00",
       "end_time": "15:00",
       "schedule_json": {
-        "1": {
-          "main": "1",
-          "addon": {
-            "9002": {
-              "id": 9002,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "79",
-              "type": "fixed",
-              "unit": 110,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "8": {
-          "main": "1",
-          "addon": {
-            "9002": {
-              "id": 9002,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "79",
-              "type": "fixed",
-              "unit": 110,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "15": {
-          "main": "1",
-          "addon": {
-            "9002": {
-              "id": 9002,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "79",
-              "type": "fixed",
-              "unit": 110,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        },
-        "22": {
-          "main": "1",
-          "addon": {
-            "9002": {
-              "id": 9002,
-              "service_name": "デモ処遇改善加算",
-              "service_code": "6107",
-              "service_type_code": "79",
-              "type": "fixed",
-              "unit": 110,
-              "rate": null,
-              "price": null,
-              "category": "treatment",
-              "is_tax": false,
-              "insurance_type": "care",
-              "apply_unit": "daily",
-              "medical_deduction": false
-            }
-          }
-        }
+        "1": "1",
+        "8": "1",
+        "15": "1",
+        "22": "1"
       },
       "actual_json": {
         "1": {
@@ -1706,10 +1250,10 @@
       "service_name": null,
       "service_code": null,
       "unit": 520,
-      "care_level": "要介護1",
+      "care_level": "要介護2",
       "start_day": 1,
       "end_day": null,
-      "cert": null,
+      "cert": 9005,
       "service_type_code": 79
     }
   },
