@@ -72,3 +72,20 @@ class MasterValidFromTest(BaseTestCase):
         self.plan.refresh_from_db()
         value = list(self.plan.actual_json['1']['addon'].values())[0]
         self.assertEqual(value['price'], 12345)
+
+    def test_csv_example_row_rejected(self):
+        from dashboard.views.addon_csv import COLUMNS, EXAMPLE
+        before = AddOnService.objects.count()
+        text = ','.join(COLUMNS) + '\n' + ','.join(EXAMPLE) + '\n'
+        with self.assertRaises(ValueError):
+            import_addon_csv(text)
+        self.assertEqual(AddOnService.objects.count(), before)
+        self.assertFalse(AddOnService.objects.filter(service_name='例:加算名').exists())
+
+    def test_csv_empty_service_code_rejected(self):
+        header = 'service_type_code,service_code,type,unit,rate,service_name,price,category,is_tax,insurance_type,apply_unit,medical_deduction,valid_from'
+        row = '78,,fixed,150,,テスト加算,,treatment,false,care,daily,false,2026-04-01'
+        before = AddOnService.objects.count()
+        with self.assertRaises(ValueError):
+            import_addon_csv(header + '\n' + row + '\n')
+        self.assertEqual(AddOnService.objects.count(), before)

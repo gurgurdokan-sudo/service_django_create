@@ -4,7 +4,7 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
@@ -13,7 +13,7 @@ from dashboard.models import AddOnService
 from employees.permissions import delete_permission_required
 
 COLUMNS = ['service_type_code','service_code','type','unit','rate','service_name','price','category','is_tax','insurance_type','apply_unit','medical_deduction','valid_from']
-EXAMPLE = ['21','6120','fixed','10','','例:加算名','','other','false','care','daily','false','2026-04-01']
+EXAMPLE = ['78','6120','fixed','10','','例:加算名','','other','false','care','daily','false','2026-04-01']
 
 
 def _parse_bool(value):
@@ -58,6 +58,10 @@ def import_addon_csv(text):
             continue
         try:
             data = _parse_row(row)
+            if data['service_name'].startswith('例:'):
+                raise ValueError('記入例の行は取り込めません。実際の加算に書き換えてください')
+            if not data['service_code']:
+                raise ValueError('service_code は必須です')
             if not data['service_type_code'] or not data['service_name']:
                 raise ValueError('service_type_code と service_name は必須です')
             rows.append(data)
@@ -66,18 +70,21 @@ def import_addon_csv(text):
     if errors:
         raise ValueError('\n'.join(errors))
     created = updated = 0
-    with transaction.atomic():
-        for data in rows:
-            lookup = {'service_type_code': data['service_type_code'], 'service_code': data['service_code'], 'valid_from': data['valid_from']}
-            if data['service_code'] in ('0', '', None):
-                lookup['service_name'] = data['service_name']
-            obj = AddOnService.objects.filter(**lookup).order_by('id').first()
-            if obj is None:
-                AddOnService.objects.create(**data); created += 1
-            else:
-                for key, value in data.items():
-                    setattr(obj, key, value)
-                obj.save(); updated += 1
+    try:
+        with transaction.atomic():
+            for data in rows:
+                lookup = {'service_type_code': data['service_type_code'], 'service_code': data['service_code'], 'valid_from': data['valid_from']}
+                if data['service_code'] in ('0', '', None):
+                    lookup['service_name'] = data['service_name']
+                obj = AddOnService.objects.filter(**lookup).order_by('id').first()
+                if obj is None:
+                    AddOnService.objects.create(**data); created += 1
+                else:
+                    for key, value in data.items():
+                        setattr(obj, key, value)
+                    obj.save(); updated += 1
+    except IntegrityError as exc:
+        raise ValueError(f'データベースへの保存に失敗しました: {exc}') from exc
     return created, updated
 
 
