@@ -25,7 +25,7 @@
   <div id="bread" class="ms-2" data-items='[{"label": "ホーム", "url": ""}]'></div>
   <div class="header-container">
     <h1 class="page-title text-truncate">利用者一覧</h1>
-    <label class="d-none d-md-block"><a href="{% url 'dashboard:plan' %}" class="btn btn-plan">Planマスター取り込み</a></label>
+    <label class="d-none d-md-block"><a href="{% url 'dashboard:plan' %}" class="btn btn-plan">Planマスター取り込み</a></label><form method="post" action="{% url 'dashboard:addon_csv_import' %}" enctype="multipart/form-data" class="d-none d-md-flex align-items-center gap-1 ms-2">{% csrf_token %}<input type="file" name="addon_csv" accept=".csv" class="form-control form-control-sm"><button type="submit" class="btn btn-plan">加算CSV取り込み</button></form>
     <div class="form-check form-switch">
       <input class="form-check-input" type="checkbox" role="switch" id="bootstrapSwitch">
       <label id="switchMonth" class="form-check-label d-none d-md-block" for="bootstrapSwitch">一括前月モード</label>

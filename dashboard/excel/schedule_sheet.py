@@ -83,9 +83,9 @@ def write_schedule_calendar(ws, office, plans, year, month):
         if not any(value == "1" for value in schedule.values()):
             continue
         row = _write_plan_rows(ws, row, plan, columns, office, insurance_addons)
-    if office.default_service:
+    if office.default_service_for(year, month):
         # row =\
-        _write_default_service_rows(ws, row, office)
+        _write_default_service_rows(ws, row, office, year, month)
 
 def _write_calendar_days(ws, calendar):
     """日付（15行目）・曜日（16行目）を書く祝日は曜日欄に◎を出す"""
@@ -151,9 +151,9 @@ def _write_plan_rows(ws, row, plan, columns, office, insurance_addons):
         row += 2
     return row
 
-def _write_default_service_rows(ws, row, office):
+def _write_default_service_rows(ws, row, office, year=None, month=None):
     """default加算を書き、次の行番号を返す"""
-    auto_newline(office.default_service.service_name, ws, f'H{row}')
+    auto_newline((office.default_service_for(year, month) if year and month else office.default_service).service_name, ws, f'H{row}')
     ws[f'O{row}'] = office.office_names[0]
     ws[f'O{row + 1}'] = office.office_names[1]
 

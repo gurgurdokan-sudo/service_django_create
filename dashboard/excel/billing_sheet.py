@@ -145,7 +145,7 @@ def _build_summary_item(detail_rows, calc, res):
 
 def _build_default_item(office, calc, res):
     """デフォルト加算（処遇改善加算）の行を作る出力しない場合はNoneを返す"""
-    default_service = office.default_service
+    default_service = office.default_service_for(calc.year, calc.month)
     default_units = int(res.get('def_unit') or 0)
     if not default_service or default_units <= 0:
         logger.error(f'想定外の{office.name}デフォルトの加算なし')

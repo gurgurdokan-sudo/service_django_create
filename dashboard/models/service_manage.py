@@ -5,10 +5,32 @@ from datetime import datetime, date
 from .const import LEVEL_CHOICES, SERVICE_TYPE_CHOICES, SERVICE_TYPE_CODE
 
 from dashboard.calendar_table import get_month_days
-from .master import AddOnService, ServiceMaster
+from .master import AddOnService, OfficeAddOnSetting, ServiceMaster
 import logging
 
 logger = logging.getLogger(__name__)
+def _plan_office(plan):
+    try:
+        record = plan.monthly_record
+    except Exception:
+        return None
+    return getattr(record, 'office', None) if record else None
+
+
+def _price_override_for(office, addon_ids):
+    if office is None:
+        return None
+    setting = OfficeAddOnSetting.objects.filter(office=office, addon_id__in=list(addon_ids)).exclude(price_override__isnull=True).first()
+    return setting.price_override if setting else None
+
+
+def _snapshot_for(addon, office=None, extra_ids=()):
+    snap = addon.snapshot()
+    override = _price_override_for(office, [addon.id, *extra_ids])
+    if override is not None:
+        snap['price'] = override
+    return snap
+
 
 
 class ServiceMonthlyRecord(models.Model):
@@ -77,6 +99,55 @@ class ServiceMonthlyRecord(models.Model):
 
     def __str__(self):
         return f'{self.user} - {self.date.strftime("%Y-%m")}'
+
+
+    def reapply_master(self, dry_run=False):
+        if self.confirmed:
+            raise ValueError('確定済みの月次レコードには再適用できません')
+        counts = {'plans': 0, 'addons': 0, 'pattern': 0, 'skipped': 0}
+        year, month = self.date.year, self.date.month
+        # addon_pattern のIDを適用版へ付け替える
+        pattern = self.addon_pattern or []
+        new_pattern = []
+        if isinstance(pattern, (list, tuple)):
+            for pid in pattern:
+                addon = AddOnService.objects.filter(id=pid).first()
+                if addon is None:
+                    new_pattern.append(pid); continue
+                resolved = addon.version_for_month(year, month)
+                if resolved.id not in new_pattern:
+                    new_pattern.append(resolved.id)
+                counts['pattern'] += 1
+            self.addon_pattern = new_pattern
+        for plan in self.plans.all():
+            counts['plans'] += 1
+            plan.apply_service_master()
+            office = _plan_office(plan) or self.office
+            actual = plan.actual_dict
+            for day, day_info in list(actual.items()):
+                if not isinstance(day_info, dict):
+                    continue
+                addon_dict = day_info.get('addon') or {}
+                if not isinstance(addon_dict, dict):
+                    continue
+                new_addon = {}
+                for old_id, value in addon_dict.items():
+                    base_id = value.get('id') if isinstance(value, dict) else old_id
+                    addon = AddOnService.objects.filter(id=base_id).first()
+                    if addon is None:
+                        new_addon[str(old_id)] = value; counts['skipped'] += 1; continue
+                    resolved = addon.version_for_month(year, month)
+                    # 同一版へ収束した場合は1件に統合（日付はday単位なので重複なし）
+                    new_addon[str(resolved.id)] = _snapshot_for(resolved, office, extra_ids=[old_id])
+                    counts['addons'] += 1
+                day_info['addon'] = new_addon
+                actual[day] = day_info
+            plan.actual_json = actual
+            if not dry_run:
+                plan.save()
+        if not dry_run:
+            self.save(update_fields=['addon_pattern'])
+        return counts
 
 
 class ServicePlan(models.Model):
@@ -238,9 +309,16 @@ class ServicePlan(models.Model):
         for day, day_info in self.actual_dict.items():
             addon_dict = day_info.get("addon") or {}
 
-            for addon_id in addon_dict.keys():
+            for addon_id, _value in addon_dict.items():
                 addon_id = str(addon_id)
-                addon = addons.get(addon_id)
+                if isinstance(_value, dict):
+                    addon = AddOnService.from_snapshot(_value)
+                else:
+                    addon = addons.get(addon_id)
+                    if addon is not None:
+                        _ov = _price_override_for(_plan_office(self), [addon.id])
+                        if _ov is not None:
+                            addon.price = _ov
 
                 # マスタが削除されているなどの場合はスキップ
                 if addon is None:
@@ -339,7 +417,7 @@ class ServicePlan(models.Model):
             for addon_id in addon_ids:
                 addon: AddOnService = addon_objects.get(int(addon_id))
                 if addon:
-                    addon_data.setdefault(str(addon.pk), addon.service_name)
+                    _resolved = addon.version_for_month(self.year, self.month); addon_data.setdefault(str(_resolved.pk), _snapshot_for(_resolved, _plan_office(self), extra_ids=[addon.id]))
 
             day_data.setdefault("main", "")
             day_data["addon"] = addon_data
@@ -350,10 +428,7 @@ class ServicePlan(models.Model):
 
     def apply_service_master(self, target_care_level=None):
         level = target_care_level or self.user.current_certificate
-        service: ServiceMaster = ServiceMaster.objects.filter(
-            care_level=level,
-            stay_time_category=self.stay_time_category
-        ).first()
+        service: ServiceMaster = ServiceMaster.for_month(level, self.stay_time_category, self.service_type_code, self.year, self.month)
         if service:  # 値をコピー
             self.care_level = level
             self.service_name = service.service_name

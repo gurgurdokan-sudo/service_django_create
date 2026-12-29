@@ -203,7 +203,7 @@ def _insurance_summary(record, plans, res):
     addons = _aggregate_addon_rows(res.get("addon_items", []))
 
     rate_addon = None
-    default = record.office.default_service
+    default = record.office.default_service_for(record.date.year, record.date.month)
     if default:
         rate_addon = {
             "code": f"{record.office.service_type_code}{default.service_code}",

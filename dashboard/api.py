@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from dashboard.services.addon_patterns import build_service_addon_record
 from dashboard.models import (
     AddOnService,
+    OfficeAddOnSetting,
     ServiceMaster,
     ServiceMonthlyRecord,
     ServicePlan,
@@ -26,6 +27,16 @@ logger = logging.getLogger(__name__)
 # ------------------------------------------------------------
 # 共通ヘルパー
 # ------------------------------------------------------------
+def _addon_snapshot(plan, addon):
+    snap = addon.snapshot()
+    office = getattr(getattr(plan, 'monthly_record', None), 'office', None)
+    if office is not None:
+        setting = OfficeAddOnSetting.objects.filter(office=office, addon=addon).exclude(price_override__isnull=True).first()
+        if setting is not None:
+            snap['price'] = setting.price_override
+    return snap
+
+
 def _error(message, s=400):
     return Response({"status": "error", "message": message}, status=s)
 
@@ -188,7 +199,7 @@ def _handle_actual_addon(request, plan):
     if addon_id in day_data["addon"]:
         day_data["addon"].pop(addon_id)
     else:
-        day_data["addon"][addon_id] = addon_obj.service_name
+        day_data["addon"][addon_id] = _addon_snapshot(plan, addon_obj)
 
     _put_day(data, day_key, day_data)
 
@@ -231,7 +242,7 @@ def _handle_actual_full(request, plan):
         day_data = _get_day(data, day_key)
         if addon_id in day_data["addon"]:
             continue
-        day_data["addon"][addon_id] = addon_obj.service_name
+        day_data["addon"][addon_id] = _addon_snapshot(plan, addon_obj)
         _put_day(data, day_key, day_data)
         changed = True
 
@@ -726,6 +737,7 @@ def validate_monthly_record(request, user_id):
 
         # このPlanの実績JSONに含まれる加算マスタを取得する。
         addon_ids = set()
+        snapshot_master = {}
         for day, day_info in actual_data.items():
             if not isinstance(day_info, dict):
                 continue
@@ -734,11 +746,15 @@ def validate_monthly_record(request, user_id):
                 errors.append(f"【{plan.service_name}】{day}日: 加算データの形式が不正です。")
                 continue
             addon_ids.update(str(addon_id) for addon_id in addon_dict.keys())
+            for _aid, _aval in addon_dict.items():
+                if isinstance(_aval, dict):
+                    snapshot_master[str(_aid)] = AddOnService.from_snapshot(_aval)
 
         current_master = {
             str(addon.id): addon
             for addon in AddOnService.objects.filter(id__in=addon_ids)
         }
+        current_master.update(snapshot_master)
         global_addons_master.update(current_master)
 
         for addon_id in addon_ids:

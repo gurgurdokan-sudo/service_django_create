@@ -320,7 +320,7 @@ class ClaimBuilder:
         self.plans = record.plans.all()                  # 修正：values_list() をやめる
         self.user = record.user
         self.public = self.user.get_public_assistance(self.year, self.month)
-        self.default_addon = self.office.default_service
+        self.default_addon = self.office.default_service_for(self.year, self.month)
         self.limit_units = self._limit_units()
         if not self.user.care_manager:
             raise ValueError(f'ケアマネジャーが設定されていない利用者={self.user.name}')

@@ -427,6 +427,7 @@ def _apply_check_answers_to_actual(office, record, target_date, values):
         dirty_plan_ids.add(plan_id)
 
     # 画面に出た加算・諸費用だけ ON/OFF を反映
+    _addon_snapshots = {str(a.pk): a.snapshot() for a in AddOnService.objects.filter(pk__in=[item["addon_id"] for item in check_items if item["kind"] == "addon"])}
     addon_items_by_key = {
         item["key"]: item for item in check_items if item["kind"] == "addon"
     }
@@ -444,7 +445,7 @@ def _apply_check_answers_to_actual(office, record, target_date, values):
         for plan in plans:
             day_addon = working_actual[plan.pk][day_key]["addon"]
             if checked and plan.pk == target_plan_id:
-                day_addon[addon_id_str] = item["addon_name"]
+                day_addon[addon_id_str] = _addon_snapshots.get(addon_id_str, item["addon_name"])
             elif addon_id_str in day_addon:
                 del day_addon[addon_id_str]
                 dirty_plan_ids.add(plan.pk)
@@ -459,7 +460,7 @@ def _apply_check_answers_to_actual(office, record, target_date, values):
         day_addon = working_actual[target_plan_id][day_key]["addon"]
         addon: AddOnService
         for addon in addons:
-            day_addon[str(addon.pk)] = addon.service_name
+            day_addon[str(addon.pk)] = addon.snapshot()
             for plan in plans:
                 if plan.pk == target_plan_id:
                     continue

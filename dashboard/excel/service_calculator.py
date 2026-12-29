@@ -180,8 +180,9 @@ class ServiceSheetCalculator:
 
         # デフォルト加算（処遇改善加算）
         def_unit = 0
-        if self.office.default_service:
-            def_unit = self.office.default_service.get_unit(within_units)
+        _default = self.office.default_service_for(self.year, self.month)
+        if _default:
+            def_unit = _default.get_unit(within_units)
 
         # 合算ベースで費用総額・保険給付額を1回で切り捨て（国保連CSV/請求書/月次記録/Sheet2合計行の正）
         covered_units = within_units + def_unit

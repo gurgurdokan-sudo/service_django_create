@@ -21,6 +21,7 @@ from .views.created_service_list import created_service_list, created_service_li
 from .views.create_kokuho_csv import create_kokuho_csv
 
 from . import api
+from .views.addon_csv import addon_csv_import
 
 app_name = 'dashboard'
 urlpatterns = [
@@ -28,6 +29,7 @@ urlpatterns = [
     path('office_setting/', office_setting, name='office_setting'),
     path('office_addon_setting_api/', update_office_addon_setting, name='office_addon_setting_api'),
     path('users/', user_list, name='user_list'),
+    path('users/addon_csv_import/', addon_csv_import, name='addon_csv_import'),
     path('users/caremana_create', care_mana_create, name='care_mana_create'),
     path('user/<int:cm_id>/user_create/', user_create, name='create'),
     path('user/<int:user_id>/user_certificate_create/', certificate_create, name='certificate_create'),

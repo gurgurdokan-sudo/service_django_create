@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 def build_user_service_context(office, user_id, year, month):
     """画面やExcelに渡すcontextを組み立てる"""
     now = timezone.now()
-    default = AddOnService.objects.get(pk=office.default_service.pk)
+    default = office.default_service_for(year, month)
 
     target:UseUser = (UseUser.objects.select_related('care_manager').get(id=user_id))
     plans: QuerySet[ServicePlan] = \

@@ -1,7 +1,12 @@
 import re
 from decimal import Decimal, ROUND_HALF_UP
 
+from datetime import date
+from decimal import Decimal
+from django.apps import apps
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models import F, Q
 from .const import LEVEL_CHOICES, STAY_TIME_CHOICES, SERVICE_TYPE_CHOICES, UNIT_PRICE_TABLE, SERVICE_TYPE_CODE
 
 
@@ -44,8 +49,27 @@ class ServiceMaster(models.Model):
                     通所介護（大規模Ⅱ） → 81"""
     )  # 種類コード: 78 （地域密着型通所介護）
 
+    valid_from = models.DateField(null=True, blank=True, verbose_name='適用開始日')
+
+    @classmethod
+    def for_month(cls, care_level, stay_time_category, service_type_code, year, month):
+        first = date(year, month, 1)
+        return (
+            cls.objects.filter(care_level=care_level, stay_time_category=stay_time_category, service_type_code=service_type_code)
+            .filter(Q(valid_from__isnull=True) | Q(valid_from__lte=first))
+            .order_by(F('valid_from').desc(nulls_last=True), '-id')
+            .first()
+        )
+
     def __str__(self):
         return str(self.service_name)
+
+
+class AddOnServiceQuerySet(models.QuerySet):
+    def delete(self):
+        for obj in list(self):
+            obj._check_delete_references()
+        return super().delete()
 
 
 class AddOnService(models.Model):
@@ -105,6 +129,57 @@ class AddOnService(models.Model):
         value = Decimal(service_units) * Decimal(str(self.rate))
         return int(value.quantize(Decimal('1'), rounding=ROUND_HALF_UP))
 
+    valid_from = models.DateField(null=True, blank=True, verbose_name='適用開始日')
+    objects = AddOnServiceQuerySet.as_manager()
+
+    def version_for_month(self, year, month):
+        first = date(year, month, 1)
+        qs = type(self).objects.filter(service_type_code=self.service_type_code)
+        if self.service_code in ('0', '', None):
+            qs = qs.filter(service_code=self.service_code, service_name=self.service_name)
+        else:
+            qs = qs.filter(service_code=self.service_code)
+        return qs.filter(Q(valid_from__isnull=True) | Q(valid_from__lte=first)).order_by(F('valid_from').desc(nulls_last=True), '-id').first() or self
+
+    def snapshot(self):
+        return {'id': self.id, 'service_name': self.service_name, 'service_code': self.service_code, 'service_type_code': self.service_type_code, 'type': self.type, 'unit': self.unit, 'rate': str(self.rate) if self.rate is not None else None, 'price': self.price, 'category': self.category, 'is_tax': self.is_tax, 'insurance_type': self.insurance_type, 'apply_unit': self.apply_unit, 'medical_deduction': self.medical_deduction}
+
+    @classmethod
+    def from_snapshot(cls, data):
+        data = dict(data or {})
+        rate = data.get('rate')
+        return cls(id=data.get('id'), service_name=data.get('service_name') or '', service_code=data.get('service_code'), service_type_code=data.get('service_type_code'), type=data.get('type') or 'fixed', unit=data.get('unit'), rate=Decimal(str(rate)) if rate not in (None, '') else None, price=data.get('price'), category=data.get('category') or 'other', is_tax=bool(data.get('is_tax')), insurance_type=data.get('insurance_type') or 'care', apply_unit=data.get('apply_unit') or 'daily', medical_deduction=bool(data.get('medical_deduction')))
+
+    def _check_delete_references(self):
+        if self.pk is None:
+            return
+        if OfficeAddOnSetting.objects.filter(addon_id=self.pk).exists():
+            raise ValidationError('事業所の加算設定で参照されているため削除できません')
+        if Office.objects.filter(default_service_id=self.pk).exists():
+            raise ValidationError('事業所のデフォルト加算で参照されているため削除できません')
+        ServicePlan = apps.get_model('dashboard', 'ServicePlan')
+        for actual in ServicePlan.objects.exclude(actual_json__isnull=True).values_list('actual_json', flat=True):
+            if not isinstance(actual, dict):
+                continue
+            for day_info in actual.values():
+                addon = day_info.get('addon') if isinstance(day_info, dict) else None
+                if isinstance(addon, dict) and (str(self.pk) in addon or any(isinstance(v, dict) and v.get('id') == self.pk for v in addon.values())):
+                    raise ValidationError('実績データで参照されているため削除できません')
+        Record = apps.get_model('dashboard', 'ServiceMonthlyRecord')
+        for pattern in Record.objects.exclude(addon_pattern__isnull=True).values_list('addon_pattern', flat=True):
+            if isinstance(pattern, dict):
+                ids = list(pattern.keys()) + [v.get('id') for v in pattern.values() if isinstance(v, dict)]
+            elif isinstance(pattern, (list, tuple)):
+                ids = list(pattern)
+            else:
+                ids = [pattern]
+            if str(self.pk) in [str(i) for i in ids]:
+                raise ValidationError('加算パターンで参照されているため削除できません')
+
+    def delete(self, *args, **kwargs):
+        self._check_delete_references()
+        return super().delete(*args, **kwargs)
+
     def __str__(self):
         return self.service_name + ' (' + self.type + ')'
 
@@ -135,7 +210,7 @@ class Office(models.Model):
     name = models.CharField(max_length=100)
     office_number = models.IntegerField()
     municipality = models.ForeignKey('Municipality', verbose_name='保険者（地域）', on_delete=models.PROTECT)
-    default_service = models.ForeignKey('AddOnService', on_delete=models.SET_NULL, null=True, blank=True)
+    default_service = models.ForeignKey('AddOnService', on_delete=models.PROTECT, null=True, blank=True)
     service_type_code = models.IntegerField(
         choices=SERVICE_TYPE_CHOICES,
         default=SERVICE_TYPE_CODE,
@@ -199,6 +274,11 @@ class Office(models.Model):
     def pref_code(self) -> int:  # 都道府県コードを事務所番号から切り出し
         return int(str(self.office_number)[:2])
 
+    def default_service_for(self, year, month):
+        if not self.default_service_id:
+            return None
+        return self.default_service.version_for_month(year, month)
+
     def __str__(self):
         return self.name
 
@@ -211,11 +291,12 @@ class OfficeAddOnSetting(models.Model):
     )
     addon = models.ForeignKey(
         'AddOnService',
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="office_settings",
     )
     is_enabled = models.BooleanField(default=True)
     is_archived = models.BooleanField(default=False)
+    price_override = models.IntegerField(null=True, blank=True, verbose_name='価格上書き')
 
     class Meta:
         constraints = [
