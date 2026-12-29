@@ -154,6 +154,7 @@ class Command(BaseCommand):
             action='store_true',
             help='取り込まずに対象メッセージを表示するだけ（Slack通知もしない）',
         )
+        parser.add_argument('--office-id', type=int, default=None)
         parser.add_argument(
             '--no-notify',
             action='store_true',

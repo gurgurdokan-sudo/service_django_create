@@ -9,6 +9,7 @@
     <button type="submit" class="btn">検索</button>
   </form>
 </div>
+{% if can_delete %}<form method="post" action="{% url 'diary:sync_slack' %}" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='取り込み中…';">{% csrf_token %}<button type="submit" class="btn">Slackから取り込み</button></form>{% endif %}
     {% include "dashboard/components/messages.html" %}
 {% for entry in entry_list %}
   <div class="card{% if entry.image %} card-with-thumb{% endif %}">

@@ -121,3 +121,23 @@ class DiaryDeleteAnd403Test(TestCase):
         r = c.post('/diary/entry/9001/delete/')
         print('DELETE POST', r.status_code, Entry.objects.filter(pk=9001).exists())
         self.assertFalse(Entry.objects.filter(pk=9001).exists())
+
+class DiarySyncSlackButtonTest(TestCase):
+    fixtures = ['demo']
+    def test_button_and_view(self):
+        from unittest.mock import patch
+        from django.test import Client
+        from employees.models import Staff
+        staff = Staff.objects.get(username='demo_admin_a')
+        c = Client(); c.force_login(staff)
+        self.assertNotContains(c.get('/diary/daily_report_list/'), 'Slackから取り込み')
+        staff.can_delete = True; staff.save()
+        self.assertContains(c.get('/diary/daily_report_list/'), 'Slackから取り込み')
+        with patch('diary.views.call_command') as mock:
+            mock.side_effect = lambda *a, **k: k['stdout'].write('完了: 新規 1 件 / スキップ 2 件')
+            r = c.post('/diary/sync-slack/')
+            self.assertEqual(r.status_code, 302)
+            args, kwargs = mock.call_args
+            self.assertEqual(kwargs['office_id'], 9001)
+        anon = Client().post('/diary/sync-slack/')
+        self.assertEqual(anon.status_code, 302)

@@ -10,6 +10,7 @@ from django.utils import timezone
 from django.utils.cache import patch_cache_control
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import generic
+from django.core.management import call_command
 
 from dashboard.models import ServiceMonthlyRecord
 from employees.permissions import has_delete_permission
@@ -161,3 +162,26 @@ class EntryImageView(OfficeEntryMixin, generic.DetailView):
         response['X-Content-Type-Options'] = 'nosniff'
         patch_cache_control(response, private=True, no_store=True)
         return response
+
+class SyncSlackView(LoginRequiredMixin, generic.View):
+    def post(self, request):
+        if not has_delete_permission(request.user):
+            raise PermissionDenied
+        office_id = getattr(request.user, 'office_id', None)
+        if not office_id:
+            messages.error(request, '所属事業所が設定されていないため取り込めません。')
+            return redirect('diary:list')
+        from io import StringIO
+        out = StringIO()
+        try:
+            call_command('sync_slack', days=2, draft=True, office_id=office_id, stdout=out)
+        except Exception:
+            messages.error(request, 'Slackからの取り込みに失敗しました。')
+            return redirect('diary:list')
+        import re
+        m = re.search(r'完了: 新規 (\d+) 件 / スキップ (\d+) 件', out.getvalue())
+        if m:
+            messages.success(request, f'Slackから取り込みました（新規 {m.group(1)} 件 / スキップ {m.group(2)} 件）。')
+        else:
+            messages.success(request, 'Slackからの取り込みが完了しました。')
+        return redirect('diary:list')
