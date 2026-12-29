@@ -222,3 +222,8 @@ body { display: flex; align-items: flex-start; }
 @media (max-width: 640px) {
   .card-thumb img { width: 96px; max-height: 96px; }
 }
+
+/* layout fix: wrapper is the flex row, main is #main-content (id) */
+body { display: block; }
+body > .position-relative { display: flex; align-items: flex-start; }
+#main-content { flex: 1 1 auto; min-width: 0; }
