@@ -19,7 +19,7 @@
     {% if form.errors %}
       <div class="alert alert-danger py-2">ログインIDまたはパスワードが正しくありません。</div>
     {% endif %}
-    <form method="post">
+    <form method="post" id="login-form">
       {% csrf_token %}
       <div class="mb-3">
         <label class="form-label" for="id_username">ログインID</label>
@@ -30,11 +30,18 @@
         <input type="password" name="password" id="id_password" class="form-control" required>
       </div>
       <input type="hidden" name="next" value="{{ next }}">
-      <button type="submit" class="btn btn-primary w-100">ログイン</button>
+      <button type="submit" id="login-submit" class="btn btn-primary w-100">ログイン</button>
     </form>
     <p class="text-secondary mt-3 mb-0" style="font-size:0.8rem;">
       パスワードが未設定・不明な場合は管理者に連絡してください。
     </p>
   </div>
+<script>
+  document.getElementById('login-form').addEventListener('submit', function () {
+    var btn = document.getElementById('login-submit');
+    btn.disabled = true;
+    btn.textContent = 'ログイン中…';
+  });
+</script>
 </body>
 </html>

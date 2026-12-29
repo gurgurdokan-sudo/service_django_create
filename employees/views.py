@@ -383,6 +383,7 @@ from django.contrib.auth.views import LoginView
 
 class StaffLoginView(LoginView):
     template_name = 'registration/login.html'
+    redirect_authenticated_user = True
 
     def get_success_url(self):
         if self.request.user.is_superuser:
