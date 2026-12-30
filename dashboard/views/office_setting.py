@@ -13,9 +13,40 @@ from employees.permissions import delete_permission_required, has_delete_permiss
 import logging
 logger = logging.getLogger(__name__)
 
+
+def _validate_office_selection(raw):
+    if raw is None or str(raw).strip() == '':
+        return None, '事務所を選択してください。'
+    try:
+        office_id = int(raw)
+    except (TypeError, ValueError):
+        return None, '事務所の選択が不正です。事務所を選択してください。'
+    office = Office.objects.filter(pk=office_id).first()
+    if office is None:
+        return None, '選択された事務所が見つかりません。事務所を選択してください。'
+    return office, None
+
 @delete_permission_required
 def office_setting(request):
-    office: Office = get_office(request)
+    if request.method == 'POST' and request.POST.get('switch_office'):
+        if not request.user.is_superuser:
+            messages.error(request, '事務所の切り替えは管理者のみ可能です。')
+            return redirect(request.path)
+        selected, office_error = _validate_office_selection(request.POST.get('office_id'))
+        if office_error:
+            messages.error(request, office_error)
+            return redirect(request.path)
+        request.user.office = selected
+        request.user.save(update_fields=['office'])
+        messages.success(request, f'事務所を「{selected.name}」に切り替えました。')
+        return redirect(request.path)
+    office = get_office(request)
+    if office is None and request.user.is_superuser:
+        messages.error(request, '事務所を選択してください。')
+        return render(request, 'dashboard/office_setting.html', {
+            'office': None, 'offices': Office.objects.all().order_by('id'),
+            'is_admin': True, 'form': None, 'addon_settings': [], 'available_addons': [],
+        })
     if office is None:
         logger.warning(
             "事務所に紐づかないユーザー: user_id=%s",
@@ -96,6 +127,9 @@ def office_setting(request):
         "form": form,
         "addon_settings": addon_settings,
         "available_addons": available_addons,
+        "office": office,
+        "offices": Office.objects.all().order_by("id") if request.user.is_superuser else [],
+        "is_admin": request.user.is_superuser,
     })
 
 @api_view(["PATCH"])

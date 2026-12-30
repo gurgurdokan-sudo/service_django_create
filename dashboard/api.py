@@ -783,13 +783,13 @@ def validate_monthly_record(request, user_id):
                 addon_id = str(addon_id)
                 if addon_value in (None, ""):
                     continue
-                if not isinstance(addon_value, str):
+                if not isinstance(addon_value, (str, dict)) or (isinstance(addon_value, dict) and not addon_value.get("service_name")):
                     errors.append(
                         f"【{plan.service_name}】{day_key}日: "
                         f"加算（ID:{addon_id}）のデータ形式が不正です。"
                     )
                     continue
-                if not addon_value.strip():
+                if isinstance(addon_value, str) and not addon_value.strip():
                     continue
 
                 addon_obj: AddOnService = current_master.get(addon_id)

@@ -7,6 +7,8 @@ from dashboard.models import CareManager, UseUser
 from dashboard.forms import CareManagerForm
 from dashboard.utils import BreadcrumbUtil
 
+from dashboard.services.office_scope import scoped_care_managers, scoped_users
+from django.db.models import Prefetch
 from employees.permissions import delete_permission_required, has_delete_permission
 @login_required
 def care_mana_list(request):
@@ -14,7 +16,7 @@ def care_mana_list(request):
     can_delete = has_delete_permission(request.user)
 
     # 未検索時は全件表示。users は UseUser.care_manager の related_name。
-    care_managers = CareManager.objects.prefetch_related("users").order_by("name", "pk")
+    care_managers = scoped_care_managers(request).prefetch_related(Prefetch("users", queryset=scoped_users(request))).order_by("name", "pk")
 
     if search_query:
         care_managers = care_managers.filter(

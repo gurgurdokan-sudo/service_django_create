@@ -8,6 +8,7 @@ from .models import Assignment, Staff, ShiftPattern
 from .permissions import has_delete_permission
 
 from dashboard.utils import get_users_scheduled_on
+from dashboard.services.office_scope import scoped_staff, scoped_users
 
 
 def _parse_time(value):
@@ -29,13 +30,13 @@ def assignment_save(request):
     data = request.data
     try:
         target_date = date_cls.fromisoformat(str(data.get('date')))
-        employee = Staff.objects.get(id=data.get('employee'))
+        employee = scoped_staff(request).get(id=data.get('employee'))
     except (ValueError, TypeError, Staff.DoesNotExist):
         return Response({'status': 'error', 'message': '日付または従業員が不正です'}, status=400)
 
     from dashboard.models import UseUser
     try:
-        care_user = UseUser.objects.get(id=data.get('user'))
+        care_user = scoped_users(request).get(id=data.get('user'))
     except (UseUser.DoesNotExist, ValueError, TypeError):
         return Response({'status': 'error', 'message': '利用者が不正です'}, status=400)
 
@@ -58,12 +59,12 @@ def assignment_save(request):
                          'message': '同じ日付・従業員・利用者の割当てが既にあります'}, status=400)
 
     if assignment_id:
-        updated = Assignment.objects.filter(id=assignment_id).update(**{
+        updated = Assignment.objects.filter(id=assignment_id, employee__in=scoped_staff(request)).update(**{
             key: value for key, value in fields.items()
         })
         if not updated:
             return Response({'status': 'error', 'message': '対象が見つかりません'}, status=404)
-        assignment = Assignment.objects.get(id=assignment_id)
+        assignment = Assignment.objects.get(id=assignment_id, employee__in=scoped_staff(request))
     else:
         assignment = Assignment.objects.create(**fields)
 
@@ -86,7 +87,7 @@ def assignment_save(request):
 def assignment_delete(request, assignment_id):
     if not has_delete_permission(request.user):
         return Response({'status': 'error', 'message': '削除権限がありません'}, status=403)
-    deleted, _ = Assignment.objects.filter(id=assignment_id).delete()
+    deleted, _ = Assignment.objects.filter(id=assignment_id, employee__in=scoped_staff(request)).delete()
     if not deleted:
         return Response({'status': 'error', 'message': '対象が見つかりません'}, status=404)
     return Response({'status': 'ok'})
@@ -96,7 +97,7 @@ def assignment_delete(request, assignment_id):
 def pattern_toggle(request, pattern_id):
     '''シフトパターンの有効/無効を切り替える'''
     try:
-        pattern = ShiftPattern.objects.get(id=pattern_id)
+        pattern = ShiftPattern.objects.get(id=pattern_id, employee__in=scoped_staff(request))
     except ShiftPattern.DoesNotExist:
         return Response({'status': 'error', 'message': '対象が見つかりません'}, status=404)
     pattern.is_active = not pattern.is_active

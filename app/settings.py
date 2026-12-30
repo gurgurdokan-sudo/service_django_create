@@ -268,3 +268,5 @@ LOGGING = {
     }
 }
 CSRF_FAILURE_VIEW = 'app.views.csrf_failure'
+
+MCP_API_TOKENS = os.environ.get("MCP_API_TOKENS", "")
