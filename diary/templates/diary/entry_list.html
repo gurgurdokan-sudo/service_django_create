@@ -4,12 +4,30 @@
 
 {% block content %}
 <div class="toolbar">
-  <form method="get" action="{% url 'diary:list' %}">
-    <input type="text" name="q" value="{{ keyword }}" placeholder="キーワードで検索">
-    <button type="submit" class="btn">検索</button>
+  <!-- 検索フォーム -->
+  <form method="get" action="{% url 'diary:list' %}" class="search-form">
+    <div class="search-box">
+      <input 
+        type="text" 
+        name="q" 
+        value="{{ keyword|default:'' }}" 
+        placeholder="キーワードで検索..."
+        class="search-input"
+      >
+      <button type="submit" class="btn btn-search">検索</button>
+    </div>
   </form>
+
+  <!-- Slack取り込みフォーム -->
+  {% if can_delete %}
+    <form method="post" action="{% url 'diary:sync_slack' %}" class="sync-form" onsubmit="const b=this.querySelector('button');b.disabled=true;b.classList.add('loading');b.textContent='取り込み中…';">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-slack">
+        <span class="slack-icon">#</span> Slackから取り込み
+      </button>
+    </form>
+  {% endif %}
 </div>
-{% if can_delete %}<form method="post" action="{% url 'diary:sync_slack' %}" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='取り込み中…';">{% csrf_token %}<button type="submit" class="btn">Slackから取り込み</button></form>{% endif %}
     {% include "dashboard/components/messages.html" %}
 {% for entry in entry_list %}
   <div class="card{% if entry.image %} card-with-thumb{% endif %}">
@@ -26,20 +44,23 @@
       </a>
     {% endif %}
     {% if can_delete and not entry.user %}
-      <form method="post" action="{% url 'diary:toggle_public' entry.pk %}" style="display:inline;">
+      <form method="post" action="{% url 'diary:toggle_public' entry.pk %}" class="toggle-public-form">
         {% csrf_token %}
-        <div class="form-check form-switch d-inline-flex align-items-center gap-2 mb-0">
-          <input
-            class="form-check-input mt-0"
-            type="checkbox"
-            role="switch"
-            id="publicSwitch-{{ entry.pk }}"
-            {% if entry.is_public %}checked{% endif %}
-            onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()"
-          >
-          <label class="form-check-label" for="publicSwitch-{{ entry.pk }}">
-            {% if entry.is_public %}公開中{% else %}非公開{% endif %}
+        <div class="custom-switch-wrap">
+          <label class="switch-toggle" for="publicSwitch-{{ entry.pk }}">
+            <input
+              type="checkbox"
+              id="publicSwitch-{{ entry.pk }}"
+              class="switch-input"
+              {% if entry.is_public %}checked{% endif %}
+              onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()"
+            >
+            <span class="switch-slider"></span>
           </label>
+          <span class="status-badge {% if entry.is_public %}badge-public{% else %}badge-private{% endif %}">
+            <span class="status-dot"></span>
+            {% if entry.is_public %}公開中{% else %}非公開{% endif %}
+          </span>
         </div>
       </form>
     {% endif %}

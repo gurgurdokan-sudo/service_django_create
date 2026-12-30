@@ -227,3 +227,237 @@ body { display: flex; align-items: flex-start; }
 body { display: block; }
 body > .position-relative { display: flex; align-items: flex-start; }
 #main-content { flex: 1 1 auto; min-width: 0; }
+/* ==========================================
+   リッチな公開・非公開スイッチ
+========================================== */
+.toggle-public-form {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+}
+
+/* スイッチとバッジの横並びコンテナ */
+.custom-switch-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px; /* スイッチと文字の隙間 */
+    padding: 3px 8px 3px 4px;
+    background: #faf8f5;
+    border: 1px solid var(--border, #e3ded4);
+    border-radius: 999px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    transition: all 0.2s ease;
+}
+
+.custom-switch-wrap:hover {
+    border-color: #d0c8ba;
+    background: #f5f2ec;
+}
+
+/* スイッチの土台 */
+.switch-toggle {
+    position: relative;
+    display: inline-block;
+    width: 36px;
+    height: 20px;
+    margin: 0;
+    cursor: pointer;
+}
+
+/* 隠す標準チェックボックス */
+.switch-input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+}
+
+/* スライダートラック */
+.switch-slider {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #d9d2c5;
+    border-radius: 20px;
+    transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 白いつまみ */
+.switch-slider:before {
+    position: absolute;
+    content: "";
+    height: 14px;
+    width: 14px;
+    left: 3px;
+    bottom: 3px;
+    background-color: #ffffff;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 詳細画面のグリーンと統一 */
+.switch-input:checked + .switch-slider {
+    background-color: #2e7d32;
+}
+
+.switch-input:checked + .switch-slider:before {
+    transform: translateX(16px);
+}
+
+/* 詳細画面と同じピルバッジ風テキスト */
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 999px;
+    letter-spacing: 0.02em;
+    user-select: none;
+    line-height: 1.4;
+}
+
+/* インジケータードット */
+.status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.badge-public .status-dot {
+    background-color: #2e7d32;
+    box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.2);
+}
+
+.badge-private .status-dot {
+    background-color: #999;
+}
+
+/* ==========================================
+   ツールバー（検索・アクション横並び）
+========================================== */
+.toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+    flex-wrap: wrap; /* 画面が狭いときは自然に2段に */
+}
+
+/* 検索フォーム */
+.search-form {
+    flex: 1;
+    max-width: 440px; /* 検索窓が広がりすぎない上品な幅 */
+    min-width: 260px;
+}
+
+/* 検索窓と検索ボタンの一体化カプセル */
+.search-box {
+    display: flex;
+    align-items: center;
+    background: #ffffff;
+    border: 1px solid var(--border, #e3ded4);
+    border-radius: 8px;
+    padding: 3px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+    transition: all 0.2s ease;
+}
+
+.search-box:focus-within {
+    border-color: var(--primary, #5b7c99);
+    box-shadow: 0 0 0 3px rgba(91, 124, 153, 0.15);
+}
+
+/* 検索入力欄 */
+.search-input {
+    flex: 1;
+    border: none !important;
+    background: transparent !important;
+    padding: 8px 14px !important;
+    font-size: 0.95rem;
+    color: var(--text, #3a3a3a);
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.search-input::placeholder {
+    color: #b0aba2;
+}
+
+/* 検索ボタン */
+.btn-search {
+    padding: 7px 18px !important;
+    background: var(--primary, #5b7c99) !important;
+    color: #fff !important;
+    border-radius: 6px !important;
+    font-size: 0.9rem !important;
+    font-weight: 600;
+    white-space: nowrap;
+    border: none;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.btn-search:hover {
+    background: var(--primary-dark, #46617a) !important;
+}
+
+/* Slack取り込みボタン */
+.sync-form {
+    margin: 0;
+}
+
+.btn-slack {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 18px;
+    background: #ffffff;
+    color: #4a154b; /* Slackのオフィシャルダークパープル */
+    border: 1px solid #d9d0de;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+.btn-slack:hover {
+    background: #fbf7fc;
+    border-color: #4a154b;
+    color: #4a154b;
+}
+
+.btn-slack:disabled,
+.btn-slack.loading {
+    background: #f0ecf2;
+    border-color: #d9d0de;
+    color: #8c8291;
+    cursor: not-allowed;
+}
+
+.slack-icon {
+    font-weight: 800;
+    font-size: 1.05rem;
+    color: #e01e5a; /* Slackレッドのアクセント */
+}
+
+/* スマホ表示 */
+@media (max-width: 580px) {
+    .toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .search-form {
+        max-width: 100%;
+    }
+    .btn-slack {
+        width: 100%;
+        justify-content: center;
+    }
+}

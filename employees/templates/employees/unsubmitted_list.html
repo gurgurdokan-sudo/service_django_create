@@ -37,7 +37,11 @@
       <td>{{ a.date|date:"Y/m/d（D）" }}</td>
       <td>{{ a.employee }}</td>
       <td>{{ a.user.name }}</td>
-      <td><a href="{% url 'diary:create' %}" class="btn btn-edit">代理で書く</a></td>
+      {% if can_delete %}
+        <td><a href="{% url 'diary:create' %}" class="btn btn-edit">代理作成</a></td>
+      {% else %}
+        <td><a href="{% url 'diary:create' %}" class="btn btn-edit">日報を書く</a></td>
+      {% endif %}
     </tr>
   {% empty %}
   <tr>
